@@ -6,6 +6,7 @@ import {
   openFresh,
   openWith,
   openWithOldNames,
+  openWithRememberedAccount,
   PIXEL_PNG,
   saved,
   setKey,
@@ -200,5 +201,19 @@ test('Google sign-in is offered, signed out', async ({ page }) => {
   await tap(page, '[data-tab="settings"]');
   await expect(page.locator('[data-account]')).toHaveAttribute('data-account', 'signed-out');
   await expect(page.locator('[data-act="signin"]')).toBeEnabled();
+  await expect(page.locator('[data-storage]')).toHaveAttribute('data-storage', 'device');
+  await expectNoErrors(errors);
+});
+
+/* Signed in last time: the app waits for the account instead of showing
+   this device's data; when Firebase says signed out after all, it shows
+   this device's data and forgets the account. */
+test('a remembered sign-in that has ended falls back to this device', async ({ page }) => {
+  const errors = await openWithRememberedAccount(page, SAMPLE);
+  await tap(page, '[data-tab="settings"]');
+  await expect(page.locator('[data-storage]')).toHaveAttribute('data-storage', 'device');
+  await tap(page, '[data-tab="meals"]');
+  await expect(page.locator('.meal')).toHaveCount(2);
+  expect(await page.evaluate(() => localStorage.getItem('tina.db.signed-in'))).toBeNull();
   await expectNoErrors(errors);
 });

@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Who may read and write what in the project's Firestore database. The
+// project is shared with sibling apps; each signed-in user has one subtree,
+// users/{uid}/apps/{app}/…, and may read and write only their own.
+// The rules are one set for the whole project: deploy them from this app only
+// (npx firebase-tools deploy --only firestore:rules), or paste them into the
+// console's Firestore → Rules tab.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

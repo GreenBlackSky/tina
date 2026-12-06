@@ -48,6 +48,14 @@ export const openWithOldNames = (page: Page, backupPath: string): Promise<string
     [OLD_KEY_STORAGE]: 'sk-ant-test-0000000000',
   });
 
+/** Open the app with a backup saved and an account remembered as signed in
+    last time (the sign-in itself isn't there, so Firebase says signed out). */
+export const openWithRememberedAccount = (page: Page, backupPath: string): Promise<string[]> =>
+  openWithStorage(page, {
+    [STORAGE_KEY]: readBackup(backupPath),
+    'tina.db.signed-in': 'someone-else',
+  });
+
 /** A real tap (touch events), then a moment for the screen to update. */
 export async function tap(page: Page, selector: string): Promise<void> {
   const element = page.locator(selector).first();

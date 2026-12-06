@@ -1,5 +1,5 @@
 import { addDays, mealByHour, mondayOf, nowISO, today, uid } from './dates';
-import { db, DbError } from './db';
+import { database, DbError, local, onDatabase } from './db';
 import { currentEstimator, errorMessage, EstimateError, type Estimator } from './estimate';
 import { labelPrompt, mealPrompt } from './estimate/prompts';
 import { prepareImage } from './image';
@@ -78,6 +78,10 @@ export const data = $state({
   foods: [] as CustomFood[],
 });
 
+/** Where the data lives now: this device, the signed-in account, or still
+    opening the account (see db/index.ts). */
+export const storage = $state({ where: 'device' as 'device' | 'account' | 'waiting' });
+
 export const ui = $state({
   view: 'today' as View,
   /** the day shown on Today */
@@ -129,26 +133,51 @@ export function dayTotals(date: string): Per100 {
 
 /* ---------------- loading ---------------- */
 
+/** Listen to the database, and start over whenever it changes (signing in
+    or out swaps this device's data for the account's). */
 export function startState(): void {
-  db.collection<Day>('days')
-    .orderBy('date', 'desc')
-    .limit(DAYS_LOADED)
-    .onSnapshot((snap) => {
-      data.days = Object.fromEntries(snap.docs.map((doc) => [doc.id, doc.data()]));
-    });
-  db.collection<SavedMeal>('meals').onSnapshot((snap) => {
-    data.meals = snap.docs
-      .map((doc) => ({ ...doc.data(), id: doc.id }))
-      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  });
-  db.collection<CustomFood>('foods').onSnapshot((snap) => {
-    data.foods = snap.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
-  });
-  db.doc<Settings>('settings/targets').onSnapshot((snap) => {
-    if (snap.exists) {
-      const saved = snap.data()!;
-      data.settings = { ...data.settings, ...saved, isSet: saved.isSet !== false };
+  let stops: Array<() => void> = [];
+  let first = true;
+  onDatabase((db) => {
+    for (const stop of stops) {
+      stop();
     }
+    stops = [];
+    if (!first) {
+      data.settings = { ...DEFAULT_SETTINGS };
+      data.days = {};
+      data.meals = [];
+      data.foods = [];
+    }
+    first = false;
+    if (!db) {
+      storage.where = 'waiting';
+      return;
+    }
+    storage.where = db === local ? 'device' : 'account';
+    stops = [
+      db
+        .collection<Day>('days')
+        .orderBy('date', 'desc')
+        .limit(DAYS_LOADED)
+        .onSnapshot((snap) => {
+          data.days = Object.fromEntries(snap.docs.map((doc) => [doc.id, doc.data()]));
+        }),
+      db.collection<SavedMeal>('meals').onSnapshot((snap) => {
+        data.meals = snap.docs
+          .map((doc) => ({ ...doc.data(), id: doc.id }))
+          .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      }),
+      db.collection<CustomFood>('foods').onSnapshot((snap) => {
+        data.foods = snap.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+      }),
+      db.doc<Settings>('settings/targets').onSnapshot((snap) => {
+        if (snap.exists) {
+          const saved = snap.data()!;
+          data.settings = { ...data.settings, ...saved, isSet: saved.isSet !== false };
+        }
+      }),
+    ];
   });
 }
 
@@ -169,13 +198,13 @@ function queue(write: () => Promise<void>): Promise<void> {
 }
 
 async function getDay(date: string): Promise<Day> {
-  const snap = await db.doc<Day>(`days/${date}`).get();
+  const snap = await (await database()).doc<Day>(`days/${date}`).get();
   return snap.exists ? snap.data()! : { date, entries: [] };
 }
 
 async function putDay(date: string, entries: Entry[]): Promise<void> {
   data.days[date] = { date, entries };
-  await db.doc<Day>(`days/${date}`).set({ date, entries });
+  await (await database()).doc<Day>(`days/${date}`).set({ date, entries });
 }
 
 export function addEntry(date: string, entry: Entry): Promise<void> {
@@ -196,31 +225,31 @@ export function removeEntry(date: string, id: string): Promise<void> {
 }
 
 export function saveMeal(meal: SavedMeal): Promise<void> {
-  return queue(() => db.doc<SavedMeal>(`meals/${meal.id}`).set(meal));
+  return queue(async () => (await database()).doc<SavedMeal>(`meals/${meal.id}`).set(meal));
 }
 
 export function deleteMeal(id: string): Promise<void> {
-  return queue(() => db.doc(`meals/${id}`).delete());
+  return queue(async () => (await database()).doc(`meals/${id}`).delete());
 }
 
 export function saveFood(food: CustomFood): Promise<void> {
-  return queue(() => db.doc<CustomFood>(`foods/${food.id}`).set(food));
+  return queue(async () => (await database()).doc<CustomFood>(`foods/${food.id}`).set(food));
 }
 
 export function deleteFood(id: string): Promise<void> {
-  return queue(() => db.doc(`foods/${id}`).delete());
+  return queue(async () => (await database()).doc(`foods/${id}`).delete());
 }
 
 export function saveSettings(settings: Omit<Settings, 'isSet' | 'diet'>): Promise<void> {
   data.settings = { ...settings, diet: data.settings.diet || '', isSet: true };
   const snapshot = { ...data.settings };
-  return queue(() => db.doc<Settings>('settings/targets').set(snapshot));
+  return queue(async () => (await database()).doc<Settings>('settings/targets').set(snapshot));
 }
 
 export function setDiet(diet: '' | 'vegetarian'): void {
   data.settings.diet = diet;
   const snapshot = { ...data.settings };
-  void queue(() => db.doc<Settings>('settings/targets').set(snapshot));
+  void queue(async () => (await database()).doc<Settings>('settings/targets').set(snapshot));
   toast(diet ? 'Vegetarian mode on' : 'Vegetarian mode off');
 }
 

@@ -1,23 +1,46 @@
 # Tina — roadmap
 
-Built so far: Google sign-in (the "Your data" card, `db/auth.ts`) and
-Firebase Hosting (site `tina-gbs`; pushing a version tag deploys it, see
-`.github/workflows/release.yml`). Everything below is still to do, in
-order: Firebase sync first, then exploring Gemini.
+Built so far: Google sign-in (the Account card, `db/auth.ts`), Firebase
+Hosting (site `tina-gbs`; pushing a version tag deploys it, see
+`.github/workflows/release.yml`) and Firebase sync (below). Next: exploring
+Gemini.
 
-## Next: Firebase sync
+## Firebase sync (built)
 
-Sign-in works, but the data still lives only in this browser
-(`LocalDatabase`); `db/firebase.ts` is a stub.
+- Signed in, the log lives in Firestore under `users/{uid}/apps/tina/`,
+  the same documents as in this browser, with Firestore's offline copy on
+  (IndexedDB) so the app works without a connection (`db/firebase.ts`).
+  Writes don't wait for the server; one it later refuses shows "Couldn't
+  sync a change".
+- Signed out, the app uses this browser's own data, as it was before
+  signing in. The account's offline copy stays in the browser's IndexedDB.
+- On signing in, whatever this browser holds that the account hasn't seen
+  is added to it (`db/merge.ts`, Tina's rules in `merge-docs.ts`): a day in
+  both places keeps every meal from both; meals, foods and targets keep
+  the account's copy. Each device remembers fingerprints of what it handed
+  over (`tina.db.merged`), so later only what was logged there while
+  signed out is merged. It only merges when the server can be reached.
+- The app remembers who was signed in (`tina.db.signed-in`) and on the
+  next start waits for that account rather than flashing this browser's
+  data.
+- Backups work on whichever is in use: signed in, Save backup and Restore
+  backup… act on the account.
+- Rules: `firestore.rules` (also pasted into the console). One set for
+  the whole project, shared with the sibling apps: deploy it from this app
+  only.
 
-1. **Sync**: when signed in, the log lives in Firestore under
-   `users/{uid}/apps/tina/`, same documents as today, with offline
-   persistence on so the app keeps working without a connection.
-   Signed out, nothing changes: the data stays in this browser.
-2. **Rules**: a user reads and writes only their own subtree.
-3. **Moving in**: on first sign-in, upload what is in this browser.
+Known limits:
 
-## Then: exploring Gemini for the AI parts
+- A day is one document, rewritten whole. If two devices change the same
+  day while one of them is offline, the one that syncs last wins for that
+  day. Online, each change reads the server's copy first, so this needs
+  offline edits on both.
+- Tests can't reach Firebase: the merge is tested as plain functions, the
+  sync itself by hand (PC and phone).
+- The sibling apps still need the shared `db/firebase.ts`, `db/merge.ts`
+  and `db/backup.ts` copied over, plus their own `index.ts` switching.
+
+## Next: exploring Gemini for the AI parts
 
 Try Gemini through **Firebase AI Logic** for the photo, label and text
 estimates. It works on the free Spark plan with no key in the app, and the
@@ -139,8 +162,9 @@ manifest colours following the choice.
   name the real causes (key refused, out of credit, busy).
 - The "Photo support" diagnostics (claude.ai sampling limits) became the
   Claude settings card.
-- The data is in this browser instead of claude.ai's database; a backup
-  card under Targets saves and restores it.
+- The data is in this browser instead of claude.ai's database (or, signed
+  in, in the Google account); a backup card under Targets saves and
+  restores it.
 
 ## Changed after the port: Macro Lens became Tina
 

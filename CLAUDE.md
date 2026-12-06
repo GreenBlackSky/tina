@@ -82,10 +82,13 @@ the one shared install. The app stands alone and shares no code with them.
 
 ## Data
 
-Saved through `src/lib/db` (Firestore-shaped). Today `LocalDatabase`, one
-localStorage key `tina.db.v1` in the backup-file format. Data under the
-old name's key, `macro-lens.db.v1`, is copied to it on first start
-(`db/index.ts`). Backups carry `"app": "tina"`.
+Saved through `src/lib/db` (Firestore-shaped). Signed out: `LocalDatabase`,
+one localStorage key `tina.db.v1` in the backup-file format. Signed in:
+`FirebaseDatabase` (Firestore, `users/{uid}/apps/tina/…`). `db/index.ts`
+picks one (`onDatabase()`, `database()`); `state.svelte.ts` re-subscribes
+when it changes, so never hold on to a database object elsewhere. Data under
+the old name's key, `macro-lens.db.v1`, is copied to it on first start.
+Backups carry `"app": "tina"`.
 `src/lib/types.ts` documents every field. The saved format must not break:
 
 - `days/{YYYY-MM-DD}`: `{date, entries: [{id, t, meal, title, source,
@@ -98,8 +101,8 @@ old name's key, `macro-lens.db.v1`, is copied to it on first start
 
 ## Project notes
 
-- Target is an Android phone: an installable PWA, later Firebase Hosting.
-  Google sign-in works; syncing data through Firebase is not built yet.
+- Target is an Android phone: an installable PWA on Firebase Hosting, with
+  optional Google sign-in that syncs the data through Firestore.
 
 
 
@@ -115,7 +118,7 @@ npm run build      dist/ — the finished PWA
 npm run icons      PNG icons from public/icon.svg
 ```
 
-## Google backend: Firebase (sign-in done, sync next)
+## Google backend: Firebase (sign-in and sync)
 
 Google sign-in works: `src/lib/db/auth.ts` (shared with the sibling apps;
 loads Firebase lazily; pop-up, falling back to a redirect) and the "Your
@@ -126,10 +129,16 @@ Google OAuth client), the project's firebaseapp.com address elsewhere. The
 service worker leaves `/__/` paths to the server. Firebase is pinned to
 12.x, the last line that supports Node 22.
 
-Syncing the data is not built yet: `src/lib/db/firebase.ts` is still
-the stub. The design: one Firebase project shared with the sibling apps; one
-Hosting site per app; optional Google sign-in; data in Firestore under
-`users/{uid}/apps/tina/…` with the same documents as today; offline
-persistence on; rules so a user reads and writes only their own subtree.
+Sync: one Firebase project shared with the sibling apps, one Hosting site
+per app. Signed in, the data is in Firestore under `users/{uid}/apps/tina/…`
+with the same documents as locally, offline persistence on, loaded lazily
+(`db/firebase.ts`). Its writes don't wait for the server (offline they
+never would). On sign-in, this browser's data is merged into the account
+(`db/merge.ts`, Tina's rules in `merge-docs.ts`). `firestore.rules`: a user
+reads and writes only their own subtree; one set for the whole project.
+localStorage also holds `tina.db.signed-in` (the uid signed in last) and
+`tina.db.merged` (fingerprints of what was handed over). Tests can't reach
+Firebase: the merge has plain tests (`tests/merge.spec.ts`), the sync is
+checked by hand.
 
 See `docs/ROADMAP.md`.
