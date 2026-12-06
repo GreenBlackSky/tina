@@ -17,7 +17,13 @@ phone, move it behind a server. The options, cheapest first:
    keeping Firebase on the free Spark plan.
 3. **Gemini through Firebase AI Logic**, which works on Spark with no key
    in the app — but a different model, so the prompts need re-tuning and
-   the estimates re-checking with real photos.
+   the estimates re-checking with real photos. The Firebase SDK the app
+   already loads (12.x) includes it. It would be a second `Estimator`
+   (`estimate/gemini.ts`) next to Claude, with a Claude / Gemini switch in
+   the Claude settings card, Gemini the default when no Claude key is set.
+   Notes: the free tier has daily limits, and on it Google may use what is
+   sent to improve its products; App Check plus sign-in keeps strangers
+   from spending the project's quota.
 
 Whichever is used, the function should check the caller is signed in
 (Firebase Auth) so it cannot be used by strangers.
@@ -29,6 +35,22 @@ Whichever is used, the function should check the caller is signed in
 2. **Sign-in and sync**: Google sign-in (optional); the log in Firestore
    under `users/{uid}/apps/tina/`, same documents as today.
 3. **Moving in**: on first sign-in, upload what is in this browser.
+
+## Typing a food or meal in by hand
+
+Today every item comes from Search, a photo or a label: "New saved meal"
+starts empty but its items can only be added that way, and My foods only
+fills from label photos. Missing: a way to type the numbers in yourself.
+
+- **On Add**: a "Type it in" choice next to the camera and Search — a
+  name, grams, and kcal / protein / carbs / fat (per 100 g, or for the
+  whole portion and worked back to per 100 g). It joins the draft as a
+  normal item; the entry's `source` is `manual` (already a known value).
+- **Under My foods**: a "New food" button with the same fields per 100 g,
+  saved as a normal `foods/{id}` document, so it shows in Search after.
+- The same "Type it in" works inside a new or edited saved meal.
+
+No new saved fields; old backups keep importing.
 
 ## Foods from the internet: online search and barcodes
 
