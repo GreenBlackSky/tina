@@ -1,12 +1,48 @@
 # Tina — roadmap
 
-Nothing below is built yet.
+Built so far: Google sign-in (the "Your data" card, `db/auth.ts`) and
+Firebase Hosting (site `tina-gbs`; pushing a version tag deploys it, see
+`.github/workflows/release.yml`). Everything below is still to do, in
+order: Firebase sync first, then exploring Gemini.
+
+## Next: Firebase sync
+
+Sign-in works, but the data still lives only in this browser
+(`LocalDatabase`); `db/firebase.ts` is a stub.
+
+1. **Sync**: when signed in, the log lives in Firestore under
+   `users/{uid}/apps/tina/`, same documents as today, with offline
+   persistence on so the app keeps working without a connection.
+   Signed out, nothing changes: the data stays in this browser.
+2. **Rules**: a user reads and writes only their own subtree.
+3. **Moving in**: on first sign-in, upload what is in this browser.
+
+## Then: exploring Gemini for the AI parts
+
+Try Gemini through **Firebase AI Logic** for the photo, label and text
+estimates. It works on the free Spark plan with no key in the app, and the
+Firebase SDK the app already loads (12.x) includes it, so it would also
+solve "Claude without a key in the browser" below.
+
+- A second `Estimator` (`estimate/gemini.ts`) next to Claude, behind the
+  same interface, so the screens don't change.
+- A Claude / Gemini switch in the Claude settings card (which becomes an
+  "AI" card); Gemini the default when no Claude key is set.
+- It is a different model: the prompts need re-tuning and the estimates
+  re-checking with real photos, side by side with Claude's, before it
+  becomes the default.
+- Likely needs sign-in (and App Check), so strangers can't spend the
+  project's quota.
+- Notes: the free tier has daily limits, and on it Google may use what is
+  sent to improve its products.
+- Tests fake it like Claude, with `page.route`.
 
 ## Claude without a key in the browser
 
 Today the user's API key sits in the browser (fine for one person's own
-devices). Before the app is shared, or if the key should not live on the
-phone, move it behind a server. The options, cheapest first:
+devices). If Gemini works out, this may not be needed. Otherwise, before
+the app is shared, or if the key should not live on the phone, move it
+behind a server. The options, cheapest first:
 
 1. **A Firebase Cloud Function** holding the key (as a secret) and calling
    the Anthropic API. Calling outside services from Functions needs the
@@ -15,26 +51,9 @@ phone, move it behind a server. The options, cheapest first:
    function instead of to Anthropic; only `currentEstimator()` changes.
 2. **A small proxy elsewhere** on a free tier (e.g. a Cloudflare Worker),
    keeping Firebase on the free Spark plan.
-3. **Gemini through Firebase AI Logic**, which works on Spark with no key
-   in the app — but a different model, so the prompts need re-tuning and
-   the estimates re-checking with real photos. The Firebase SDK the app
-   already loads (12.x) includes it. It would be a second `Estimator`
-   (`estimate/gemini.ts`) next to Claude, with a Claude / Gemini switch in
-   the Claude settings card, Gemini the default when no Claude key is set.
-   Notes: the free tier has daily limits, and on it Google may use what is
-   sent to improve its products; App Check plus sign-in keeps strangers
-   from spending the project's quota.
 
 Whichever is used, the function should check the caller is signed in
 (Firebase Auth) so it cannot be used by strangers.
-
-## Firebase
-
-1. **Hosting**: this app's `dist/` on its own Firebase Hosting site (https
-   is also what lets the camera work on the phone).
-2. **Sign-in and sync**: Google sign-in (optional); the log in Firestore
-   under `users/{uid}/apps/tina/`, same documents as today.
-3. **Moving in**: on first sign-in, upload what is in this browser.
 
 ## Typing a food or meal in by hand
 
