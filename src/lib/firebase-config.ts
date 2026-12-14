@@ -25,3 +25,14 @@ export const firebaseConfig = {
   messagingSenderId: '91846543632',
   appId: '1:91846543632:web:528a3bf5b49791cd46bd95',
 };
+
+/* App Check (Firebase console → App Check → Apps → Tina): which reCAPTCHA
+   the app is registered with — 'enterprise' (Fraud Defense, formerly
+   reCAPTCHA Enterprise) or 'v3' (reCAPTCHA Classic, which Google has
+   deprecated for App Check) — and its site key. The site key is public too; the
+   secret key stays in the console. Used for Gemini (estimate/gemini.ts); an
+   empty site key means no App Check. */
+export const appCheck: { provider: 'v3' | 'enterprise'; siteKey: string } = {
+  provider: 'enterprise',
+  siteKey: '6LeojUcuAAAAAObPzAYhNCW3ERN8WaR5nnhWZJl-',
+};

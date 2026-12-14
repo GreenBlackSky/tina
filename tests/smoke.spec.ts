@@ -48,13 +48,28 @@ test('log a food from search', async ({ page }) => {
   await expectNoErrors(errors);
 });
 
-test('without a key, estimates explain how to turn them on', async ({ page }) => {
+test('signed out with no key, estimates explain how to turn them on', async ({ page }) => {
   const errors = await openFresh(page);
   await tap(page, '[data-tab="add"]');
-  await expect(page.locator('.banner').first()).toContainText('Claude API key');
+  await expect(page.locator('.banner').first()).toContainText('Gemini once you sign in');
   await tap(page, '[data-mode="text"]');
   await page.locator('#textIn').fill('two eggs');
   await expect(page.locator('[data-act="run"]')).toBeDisabled();
+
+  /* Gemini is the default; choosing Claude without a key asks for one */
+  await tap(page, '[data-tab="settings"]');
+  await expect(page.locator('[data-provider="gemini"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-gemini-status]')).toContainText('Sign in with Google');
+  await page.locator('#geminiModel').selectOption('gemini-3.8-flash');
+  await tap(page, '[data-provider="claude"]');
+  await tap(page, '[data-tab="add"]');
+  await expect(page.locator('.banner').first()).toContainText('Claude API key');
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem('tina.ai-provider'),
+      localStorage.getItem('tina.gemini-model'),
+    ]),
+  ).toEqual(['claude', 'gemini-3.8-flash']);
   await expectNoErrors(errors);
 });
 

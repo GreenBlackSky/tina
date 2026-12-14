@@ -38,5 +38,12 @@ export default defineConfig({
       },
     }),
   ],
+  /* Firebase's core must be one copy: each part (App Check, AI, Auth…)
+     registers itself with it, and the app looks its parts up there. The
+     workspace's shared install can hold a second, newer copy next to the
+     one this app's `firebase` pins; without this, App Check registered with
+     that other copy and Gemini failed with "app-check has not been
+     registered". */
+  resolve: { dedupe: ['@firebase/app', '@firebase/component'] },
   server: { port: 5183, strictPort: true },
 });

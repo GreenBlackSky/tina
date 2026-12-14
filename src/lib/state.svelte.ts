@@ -1,5 +1,6 @@
 import { addDays, mealByHour, mondayOf, nowISO, today, uid } from './dates';
 import { database, DbError, local, onDatabase } from './db';
+import { account } from './account.svelte';
 import { currentEstimator, errorMessage, EstimateError, type Estimator } from './estimate';
 import { labelPrompt, mealPrompt } from './estimate/prompts';
 import { prepareImage } from './image';
@@ -113,7 +114,7 @@ export const ui = $state({
   /** the meal slot "+ Add lunch" was tapped for */
   pendingMeal: null as MealSlot | null,
   mealQuery: '',
-  /** bumped when the Claude key changes, so screens re-check it */
+  /** bumped when the AI settings change, so screens re-check them */
   estimatorVersion: 0,
 });
 
@@ -124,7 +125,7 @@ export const foodList = (): Food[] => allFoods(data.foods, isVegetarian());
 
 export function estimator(): Estimator | null {
   void ui.estimatorVersion;
-  return currentEstimator();
+  return currentEstimator(account.now.status === 'signed-in');
 }
 
 export function dayTotals(date: string): Per100 {
@@ -441,6 +442,9 @@ export async function runEstimate(
         : await estimateMeal(kind, target, abortController.signal);
   } catch (e) {
     const code = e instanceof EstimateError ? e.code : '';
+    if (code !== 'cancelled') {
+      console.warn('Estimate failed:', e); // the service's own words, for debugging
+    }
     ui.error = errorMessage(e) + (code && code !== 'cancelled' ? ` (${code})` : '');
   } finally {
     if (added) {

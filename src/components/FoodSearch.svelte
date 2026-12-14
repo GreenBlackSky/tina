@@ -24,7 +24,7 @@
 <div id="searchRes">
   {#if ui.search.trim()}
     {#if !results.length}
-      <div class="hint">No match. Try a simpler word, or use Text to let Claude estimate it.</div>
+      <div class="hint">No match. Try a simpler word, or use Text to get an estimate.</div>
     {:else}
       <div class="results">
         {#each results as food (food.key)}

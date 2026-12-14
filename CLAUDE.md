@@ -21,7 +21,7 @@ to TypeScript and Svelte. Screens, wording and behaviour match the original
 with the same data. What changed: Claude is reached through the Anthropic
 API with the user's own key (the artifact used claude.ai's built-in
 sampling), and the "Photo support" diagnostics became the Claude settings
-card.
+card (now the AI card, with Gemini too).
 
 ## The workspace (read this first)
 
@@ -57,26 +57,35 @@ the one shared install. The app stands alone and shares no code with them.
 - User-facing wording — especially the calculator's explanations and the
   prompts — was checked against the original; change it only on purpose.
 
-## Claude
+## AI: Gemini and Claude
+
+Targets → AI switches between them (`tina.ai-provider` in localStorage;
+with no choice made, Claude if a key is set, else Gemini).
 
 - `src/lib/estimate/types.ts` — the `Estimator` interface (`json(prompt,
   {images, signal})` → the parsed JSON object) and the error codes with
-  their messages. Screens only see this.
+  their messages, worded per provider. Screens only see this.
+- `gemini.ts` — Gemini through Firebase AI Logic (`firebase/ai`, Gemini
+  Developer API backend, loaded lazily), on the Firebase project's own
+  quota: no key. Offered only when signed in. Models: `gemini-4-hydrogen`
+  (default), `gemini-3.8-flash`, `gemini-3.5-flash-lite` (free on Spark).
+  The tests can't sign in, so the request itself is checked by hand.
 - `anthropic.ts` — calls `POST https://api.anthropic.com/v1/messages` from
   the browser with the `anthropic-dangerous-direct-browser-access` header,
   the user's key, `anthropic-version: 2023-06-01`. Images go as base64
   JPEG content blocks before the text. The reply's JSON is pulled out even
   if wrapped in fences. Models offered: `claude-sonnet-5-5` (default),
   `claude-haiku-5-5`, `claude-opus-5-5`.
-- `index.ts` — the key and model live in localStorage
-  (`tina.anthropic-key`, `tina.anthropic-model`), never in the database:
+- `index.ts` — the choice, the Claude key and the models live in localStorage
+  (`tina.ai-provider`, `tina.anthropic-key`, `tina.anthropic-model`,
+  `tina.gemini-model`), never in the database:
   they must not reach a backup or Firestore. Values under the old names
   (`macro-lens.anthropic-*`) are copied over on first start.
 - `prompts.ts` — the meal prompt sends the whole food table (key | name)
   so Claude can match items to it; unmatched items come back with its own
   per-100 g values and get the "estimate" badge.
-- Tests fake the API with `page.route` (tests/helpers.ts `fakeClaude`);
-  never put a real key in a test.
+- Tests fake the Claude API with `page.route` (tests/helpers.ts
+  `fakeClaude`, after `setKey` picks Claude); never put a real key in a test.
 - Planned: move the key behind a Firebase function (see docs/ROADMAP.md);
   only `currentEstimator()` should need to change.
 
@@ -127,7 +136,9 @@ data" card. The project settings are in `src/lib/firebase-config.ts`;
 `/__/auth/handler` must be an authorized redirect URI of the project's
 Google OAuth client), the project's firebaseapp.com address elsewhere. The
 service worker leaves `/__/` paths to the server. Firebase is pinned to
-12.x, the last line that supports Node 22.
+12.x, the last line that supports Node 22. The workspace install can hold
+a second `@firebase/app` next to the one `firebase` pins; `vite.config.ts`
+dedupes it, since every Firebase part must register with the same copy.
 
 Sync: one Firebase project shared with the sibling apps, one Hosting site
 per app. Signed in, the data is in Firestore under `users/{uid}/apps/tina/…`

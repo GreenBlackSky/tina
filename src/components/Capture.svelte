@@ -1,6 +1,6 @@
 <!--
-  How food gets in: a meal photo, a label photo, a typed description (Claude
-  estimates those), a search of the food table, or — when adding to a meal —
+  How food gets in: a meal photo, a label photo, a typed description (Gemini or
+  Claude estimates those), a search of the food table, or — when adding to a meal —
   a saved meal. Used on the Add screen (target "new": the result opens for
   review) and inside the review (target "append": the result is added).
 -->
@@ -17,6 +17,7 @@
     type CaptureMode,
     type CaptureTarget,
   } from '../lib/state.svelte';
+  import { noEstimatorReason } from '../lib/estimate';
   import FoodSearch from './FoodSearch.svelte';
   import MealPick from './MealPick.svelte';
 
@@ -45,14 +46,14 @@
       : base;
   });
 
-  /** Why Claude cannot be used for this mode right now ('' when it can). */
+  /** Why the AI cannot be used for this mode right now ('' when it can). */
   const blocked = $derived.by(() => {
-    const claude = estimator();
-    if (!claude) {
-      return 'Photo and text estimates need a Claude API key. Add one under Targets → Claude; Search works without it.';
+    const ai = estimator();
+    if (!ai) {
+      return noEstimatorReason();
     }
-    if ((mode === 'photo' || mode === 'label') && !claude.canImages) {
-      return 'This view can’t send photos to Claude. Try Text or Search instead.';
+    if ((mode === 'photo' || mode === 'label') && !ai.canImages) {
+      return 'This view can’t send photos. Try Text or Search instead.';
     }
     return '';
   });

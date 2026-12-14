@@ -2,8 +2,7 @@
 
 Built so far: Google sign-in (the Account card, `db/auth.ts`), Firebase
 Hosting (site `tina-gbs`; pushing a version tag deploys it, see
-`.github/workflows/release.yml`) and Firebase sync (below). Next: exploring
-Gemini.
+`.github/workflows/release.yml`), Firebase sync and Gemini (below).
 
 ## Firebase sync (built)
 
@@ -40,30 +39,44 @@ Known limits:
 - The sibling apps still need the shared `db/firebase.ts`, `db/merge.ts`
   and `db/backup.ts` copied over, plus their own `index.ts` switching.
 
-## Next: exploring Gemini for the AI parts
+## Gemini (built, not yet tried with real photos)
 
-Try Gemini through **Firebase AI Logic** for the photo, label and text
-estimates. It works on the free Spark plan with no key in the app, and the
-Firebase SDK the app already loads (12.x) includes it, so it would also
-solve "Claude without a key in the browser" below.
+Gemini through **Firebase AI Logic** (the Gemini Developer API backend) for
+the photo, label and text estimates: no key in the app, on the project's
+own quota (the free Spark tier).
 
-- A second `Estimator` (`estimate/gemini.ts`) next to Claude, behind the
-  same interface, so the screens don't change.
-- A Claude / Gemini switch in the Claude settings card (which becomes an
-  "AI" card); Gemini the default when no Claude key is set.
-- It is a different model: the prompts need re-tuning and the estimates
-  re-checking with real photos, side by side with Claude's, before it
-  becomes the default.
-- Likely needs sign-in (and App Check), so strangers can't spend the
-  project's quota.
+- `estimate/gemini.ts`, a second `Estimator` next to Claude; Firebase's AI
+  module loads only when first used. Replies are asked for as JSON.
+- The Claude card became the **AI** card (Targets → AI): a Gemini / Claude
+  switch, and a model for each. Saved per device (`tina.ai-provider`,
+  `tina.gemini-model`). With no choice made, Claude if a key is set, else
+  Gemini.
+- Gemini is offered only to someone signed in, so it isn't spent by any
+  visitor of the hosted app. That is a door, not a lock: AI Logic doesn't
+  check sign-in itself.
+- Models, all free on Spark and all taking photos: `gemini-4-hydrogen`
+  (default), `gemini-3.8-flash`, `gemini-3.5-flash-lite`.
 - Notes: the free tier has daily limits, and on it Google may use what is
-  sent to improve its products.
-- Tests fake it like Claude, with `page.route`.
+  sent to improve its products (the card says so).
+
+Still to do:
+
+- Turn on AI Logic in the Firebase console (AI Logic → Get started →
+  Gemini Developer API). Until then Gemini answers "isn't turned on".
+- **App Check** is enforced for AI Logic. The app starts it with Gemini
+  (reCAPTCHA v3 or Enterprise; provider and site key are `appCheck` in
+  `firebase-config.ts`). Off the hosted address it uses a debug token,
+  printed in the console once, which has to be registered in the Firebase
+  console (App Check → Apps → Manage debug tokens).
+- Try it with real photos, side by side with Claude's estimates; the
+  prompts were written for Claude and may need tuning.
+- Tests: signed out only (the tests can't sign in), so the Gemini request
+  itself is checked by hand.
 
 ## Claude without a key in the browser
 
 Today the user's API key sits in the browser (fine for one person's own
-devices). If Gemini works out, this may not be needed. Otherwise, before
+devices). Now that Gemini needs no key, this may not be needed. Otherwise, before
 the app is shared, or if the key should not live on the phone, move it
 behind a server. The options, cheapest first:
 
@@ -152,7 +165,7 @@ eye kept as it is (yellow iris, dark pupil), and a deeper gold (about
 readable. To do: a second set of colour tokens in `app.css`, a switch —
 Match device / Light / Dark — saved per device in localStorage (not in the
 database, so it never reaches a backup), a place for it (Targets, next to
-the Claude settings and backup cards), and the `theme-color` meta tag and
+the AI settings and backup cards), and the `theme-color` meta tag and
 manifest colours following the choice.
 
 ## Changed during the port

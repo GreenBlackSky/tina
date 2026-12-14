@@ -1,11 +1,11 @@
 <!--
   Targets: Google sign-in, the calculator (about you → calories and macros, every step
-  explained), setting targets by hand, your own foods, the Claude key for
-  photo and text estimates, and backups.
+  explained), setting targets by hand, your own foods, the AI for photo and
+  text estimates (Gemini or Claude), and backups.
 -->
 <script lang="ts">
   import AccountCard from '../components/AccountCard.svelte';
-  import ClaudeCard from '../components/ClaudeCard.svelte';
+  import AiCard from '../components/AiCard.svelte';
   import DataCard from '../components/DataCard.svelte';
   import { BASE_FOODS, clampNumber, fmt, r0, r1 } from '../lib/nutrition';
   import {
@@ -461,12 +461,12 @@
   {/each}
 {/if}
 
-<ClaudeCard />
+<AiCard />
 <DataCard />
 
 <h2>About the food numbers</h2>
 <p class="hint">
   Reference values for {BASE_FOODS.length} common foods follow USDA nutrient data. Items marked
-  <span class="badge est">estimate</span> weren't in the table, so Claude estimated them. Your log is
-  stored in this browser only, until sync is set up.
+  <span class="badge est">estimate</span> weren't in the table, so the AI estimated them. Your log is
+  stored in this browser, or in your account when you're signed in.
 </p>

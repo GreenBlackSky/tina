@@ -64,9 +64,10 @@ export async function tap(page: Page, selector: string): Promise<void> {
   await page.waitForTimeout(100);
 }
 
-/** Save a (fake) Claude key under Targets. */
+/** Choose Claude and save a (fake) key under Targets. */
 export async function setKey(page: Page): Promise<void> {
   await tap(page, '[data-tab="settings"]');
+  await tap(page, '[data-provider="claude"]');
   await page.locator('#claudeKey').fill('sk-ant-test-0000000000');
   await tap(page, '[data-act="saveclaude"]');
 }
