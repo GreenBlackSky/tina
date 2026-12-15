@@ -10,8 +10,18 @@ const MAX_TEXT = 2000;
 const MAX_NOTES = 1000;
 const MAX_LABEL_NOTES = 600;
 
+/* The table goes as bare keys, which name the food well enough and cost
+   about a third of "key | name"; your own foods have id keys, so they keep
+   their names. */
 function catalogText(foods: Food[]): string {
-  return foods.map((food) => `${food.key} | ${food.name}`).join('\n');
+  const keys = foods.filter((food) => food.src !== 'custom').map((food) => food.key);
+  const own = foods
+    .filter((food) => food.src === 'custom')
+    .map((food) => `${food.key} | ${food.name}`);
+  return (
+    `Reference table (keys):\n${keys.join('\n')}` +
+    (own.length ? `\n\nThe person's own foods (key | name):\n${own.join('\n')}` : '')
+  );
 }
 
 export interface MealPromptInput {
@@ -44,7 +54,6 @@ Split it into distinct foods or ingredients and estimate the weight in grams of 
 
 Match each item to ONE key from the reference table below when it is the same food in the same state (cooked vs raw). If nothing fits well, set "key" to null and give per-100 g values yourself.
 
-Reference table (key | name):
 ${catalogText(foods)}
 
 Reply with only JSON in this shape:

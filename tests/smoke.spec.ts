@@ -98,6 +98,10 @@ test('a text estimate: matched foods and an estimate, then saved', async ({ page
   expect(calls[0].headers['anthropic-dangerous-direct-browser-access']).toBe('true');
   expect(calls[0].headers['x-api-key']).toBe('sk-ant-test-0000000000');
   expect(calls[0].body.model).toBe('claude-sonnet-5-5');
+  // the food table goes as bare keys, without names
+  const prompt = JSON.stringify(calls[0].body.messages);
+  expect(prompt).toContain('\\negg_fried\\n');
+  expect(prompt).not.toContain('Egg, fried');
 
   await tap(page, '[data-act="commit"]');
   await expect(page.locator('.erow')).toHaveCount(1);

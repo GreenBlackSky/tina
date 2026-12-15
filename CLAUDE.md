@@ -81,8 +81,9 @@ with no choice made, Claude if a key is set, else Gemini).
   `tina.gemini-model`), never in the database:
   they must not reach a backup or Firestore. Values under the old names
   (`macro-lens.anthropic-*`) are copied over on first start.
-- `prompts.ts` — the meal prompt sends the whole food table (key | name)
-  so Claude can match items to it; unmatched items come back with its own
+- `prompts.ts` — the meal prompt sends the whole food table as bare keys
+  (without meat and fish for vegetarians), and the user's own foods as
+  key | name, so the model can match items to them; unmatched items come back with its own
   per-100 g values and get the "estimate" badge.
 - Tests fake the Claude API with `page.route` (tests/helpers.ts
   `fakeClaude`, after `setKey` picks Claude); never put a real key in a test.
