@@ -40,6 +40,8 @@
         return { text: 'mine', className: 'badge' };
       case 'recipe':
         return { text: 'recipe', className: 'badge' };
+      case 'barcode':
+        return { text: 'barcode', className: 'badge' };
       default:
         return null;
     }

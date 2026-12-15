@@ -4,11 +4,13 @@ import { database, DbError, local, onDatabase } from './db';
 import { account } from './account.svelte';
 import { currentEstimator, errorMessage, EstimateError, type Estimator } from './estimate';
 import { labelPrompt, mealPrompt } from './estimate/prompts';
+import { cleanCode, lookupBarcode } from './barcode';
 import { prepareImage } from './image';
 import {
   allFoods,
   clampNumber,
   cleanPer100,
+  CUSTOM_PREFIX,
   findFood,
   fmt,
   r0,
@@ -53,8 +55,8 @@ export interface Draft {
   /** log mode: also keep it as a saved meal */
   saveMeal: boolean;
   mealName: string;
-  /** a food read from a label, offered for "My foods" */
-  labelFood?: { name: string; per100: Per100 };
+  /** a food read from a label or found by barcode, offered for "My foods" */
+  labelFood?: { name: string; per100: Per100; from?: 'off'; ref?: string };
   saveFood?: boolean;
   /** editMeal: which saved meal */
   mealId?: string;
@@ -102,7 +104,7 @@ export const ui = $state({
   notes: '',
   text: '',
   /** a request in flight: which kind, and for which widget */
-  busy: null as 'photo' | 'label' | 'text' | null,
+  busy: null as 'photo' | 'label' | 'text' | 'barcode' | null,
   busyTarget: null as CaptureTarget | null,
   error: '',
   errorTarget: null as CaptureTarget | null,
@@ -506,6 +508,85 @@ export function stopEstimate(): void {
   abortController?.abort();
 }
 
+/** Show a found food: open it for review, or add it to the open one. */
+function useBarcodeItem(item: Item, target: CaptureTarget, labelFood?: Draft['labelFood']): void {
+  if (target === 'new') {
+    ui.draft = newDraft({
+      title: item.name,
+      source: 'barcode',
+      items: [item],
+      labelFood,
+      saveFood: Boolean(labelFood),
+    });
+    return;
+  }
+  if (labelFood) {
+    void saveFood({ id: uid(), createdAt: nowISO(), ...labelFood });
+    toast(`Added “${item.name}” and saved it to My foods`);
+  } else {
+    toast(`Added ${item.name}`);
+  }
+  ui.draft?.items.push(item);
+  ui.addMode = null;
+  ui.searchFor = null;
+}
+
+/** A barcode, scanned or typed: a product already in My foods is used at
+    once; otherwise it is looked up in Open Food Facts. */
+export async function findBarcode(text: string, target: CaptureTarget): Promise<void> {
+  if (ui.busy) {
+    return;
+  }
+  ui.error = '';
+  ui.errorTarget = target;
+  const code = cleanCode(text);
+  if (!code) {
+    ui.error = 'That doesn’t look like a barcode: it should be 8, 12 or 13 digits.';
+    return;
+  }
+  const mine = data.foods.find((food) => food.ref === code);
+  if (mine) {
+    const item: Item = {
+      name: mine.name,
+      key: CUSTOM_PREFIX + mine.id,
+      grams: 100,
+      per100: { ...mine.per100 },
+      src: 'custom',
+    };
+    useBarcodeItem(item, target);
+    return;
+  }
+  ui.busy = 'barcode';
+  ui.busyTarget = target;
+  abortController = new AbortController();
+  try {
+    const found = await lookupBarcode(code, abortController.signal);
+    if (found.status === 'not_found') {
+      ui.error = `Barcode ${code} isn’t in Open Food Facts. Take a Label photo instead.`;
+    } else if (found.status === 'no_values') {
+      ui.error = `Found “${found.name}”, but Open Food Facts has no nutrition values for it. Take a Label photo instead.`;
+    } else {
+      const name = found.name.slice(0, MAX_NAME);
+      const item: Item = {
+        name,
+        key: null,
+        grams: r0(clampNumber(found.servingGrams, MAX_GRAMS) || 100),
+        per100: found.per100,
+        src: 'barcode',
+      };
+      useBarcodeItem(item, target, { name, per100: { ...found.per100 }, from: 'off', ref: code });
+    }
+  } catch (e) {
+    if (!abortController?.signal.aborted) {
+      console.warn('Barcode lookup failed:', e);
+      ui.error = 'Couldn’t reach Open Food Facts. Check your connection and try again.';
+    }
+  } finally {
+    ui.busy = null;
+    abortController = null;
+  }
+}
+
 /** A food picked from search: start a draft, add it, or swap an item for it. */
 export function pickFood(key: string): void {
   const food = findFood(key, data.foods, isVegetarian());
@@ -750,11 +831,13 @@ export async function commitDraft(): Promise<void> {
     });
   }
   if (draft.labelFood && draft.saveFood) {
+    const { from, ref } = draft.labelFood;
     void saveFood({
       id: uid(),
       name: draft.labelFood.name,
-      per100: draft.labelFood.per100,
+      per100: { ...draft.labelFood.per100 },
       createdAt: nowISO(),
+      ...(from && ref ? { from, ref } : {}),
     });
   }
   ui.addMode = null;

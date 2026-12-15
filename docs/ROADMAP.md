@@ -100,7 +100,24 @@ whether Gemini or Claude does better.
 - Tests: with the Claude fake, an estimate then a save leaves one record
   with both the reply and the saved items; the log isn't in a backup.
 
-## Foods from the internet: online search and barcodes
+## Barcodes (built)
+
+Under Add → Search (and "Add to this meal" → Search), "Scan a barcode"
+(`components/BarcodeScan.svelte`, `lib/barcode.ts`): the live camera where
+the browser has `BarcodeDetector` and the page is https or localhost, a
+photo of the barcode where only the detector is there, and the number
+typed in everywhere. A code already in My foods (by `ref`) is used at
+once, offline; otherwise Open Food Facts is asked (details below). A found
+product opens for review with its serving size as the grams (100 g when
+there is none), badge "barcode", and "Save to my foods" ticked: it becomes a
+`foods/{id}` document with `from: 'off'` and `ref` (the barcode). An unknown
+code, or a product without nutrition values, says so and suggests a Label
+photo. Old backups keep importing (both fields are optional).
+
+Still to do: try it on the phone (the tests fake Open Food Facts and type
+the number; the camera and the detector are checked by hand).
+
+## Foods from the internet: online search
 
 Not to be implemented until asked. Today Search only knows the built-in
 table and My foods. The plan: as you type, the built-in and own foods show
@@ -133,7 +150,7 @@ the browser):
   (else `energy_100g` in kJ), `proteins_100g`, `carbohydrates_100g`,
   `fat_100g`. Vegetarian mode drops products whose `categories_tags`
   include meats, poultry, fish or seafood.
-- **Barcodes**, from Open Food Facts:
+- **Barcodes** (built, see above), from Open Food Facts:
   `GET https://world.openfoodfacts.org/api/v2/product/{code}.json?fields=…`
   An unknown code answers HTTP 200 with `"status": 0`; a known product can
   still lack nutrition values — then offer the Label photo instead.
@@ -144,8 +161,9 @@ the browser):
   `BarcodeDetector.detect` on the image) and typing the number. Desktop
   Chrome on Windows has no `BarcodeDetector`: typing only.
 
-Saving: a picked food becomes a normal `foods/{id}` document, with two new
-optional fields, `from: 'usda' | 'off'` and `ref` (fdcId or barcode), so
+Saving: a picked food becomes a normal `foods/{id}` document, with the
+optional fields barcodes already use, `from: 'usda' | 'off'` and `ref`
+(fdcId or barcode), so
 the same food is never saved twice. Old backups keep importing. Tests fake
 both services with `page.route`, like Claude.
 

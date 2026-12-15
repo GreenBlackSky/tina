@@ -18,10 +18,18 @@
     type CaptureTarget,
   } from '../lib/state.svelte';
   import { noEstimatorReason } from '../lib/estimate';
+  import BarcodeScan from './BarcodeScan.svelte';
   import FoodSearch from './FoodSearch.svelte';
   import MealPick from './MealPick.svelte';
 
   const { target }: { target: CaptureTarget } = $props();
+
+  const busyText = {
+    photo: 'Tina is sniffing your plate…',
+    text: 'Tina is sniffing your plate…',
+    label: 'Tina is reading the label…',
+    barcode: 'Tina is sniffing the barcode…',
+  };
 
   const isNew = $derived(target === 'new');
   const mode = $derived(isNew ? ui.mode : ui.addMode);
@@ -189,6 +197,7 @@
     >
   </div>
 {:else if mode === 'search'}
+  <BarcodeScan {target} />
   <FoodSearch placeholder={isNew ? 'tofu, rice, banana…' : 'Search foods…'} />
   <div class="hint">
     {foodList().length} foods{data.foods.length ? `, ${data.foods.length} of them yours` : ''}.
@@ -201,9 +210,7 @@
 {#if ui.busy && ui.busyTarget === target}
   <div class="status" role="status">
     <span style="display:flex;gap:10px;align-items:center"
-      ><span class="pulse"></span>{ui.busy === 'label'
-        ? 'Tina is reading the label…'
-        : 'Tina is sniffing your plate…'}</span
+      ><span class="pulse"></span>{busyText[ui.busy]}</span
     >
     <button type="button" class="btn" data-act="stop" onclick={stopEstimate}>Stop</button>
   </div>

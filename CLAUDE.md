@@ -106,7 +106,8 @@ Backups carry `"app": "tina"`.
 - `days/{YYYY-MM-DD}`: `{date, entries: [{id, t, meal, title, source,
   items}]}` — a whole day is read and rewritten for every change; writes go
   through one queue so they never overlap.
-- `meals/{id}`, `foods/{id}` (from labels), `settings/targets` (`{kcal, p,
+- `meals/{id}`, `foods/{id}` (from labels and barcodes; a barcode's food
+  has `from: 'off'` and `ref`, the code), `settings/targets` (`{kcal, p,
   c, f, isSet, method, diet, profile}`).
 - Items: `{name, key, grams, per100: {kcal, p, c, f}, src}`. Food table
   keys are saved in items — never rename one in `data/foods.ts`.

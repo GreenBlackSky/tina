@@ -206,6 +206,73 @@ test('the AI log keeps each estimate with what was saved, and saves as a file', 
   await expectNoErrors(errors);
 });
 
+test('a barcode finds a product, which is then kept in my foods', async ({ page }) => {
+  const errors = await openFresh(page);
+  const lookups: string[] = [];
+  await page.route('https://world.openfoodfacts.org/api/v2/product/**', async (route) => {
+    const url = route.request().url();
+    lookups.push(url);
+    const known = url.includes('/5901234123457.json');
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify(
+        known
+          ? {
+              status: 1,
+              product: {
+                product_name: 'Skyr',
+                brands: 'Dairy Co, Other',
+                serving_quantity: 150,
+                nutriments: {
+                  energy_100g: 263.6, // kJ only: 63 kcal
+                  proteins_100g: 11,
+                  carbohydrates_100g: 4,
+                  fat_100g: 0.2,
+                },
+              },
+            }
+          : { status: 0, status_verbose: 'product not found' },
+      ),
+    });
+  });
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-mode="search"]');
+  await tap(page, '[data-act="barcode"]');
+
+  /* not a barcode, then an unknown one */
+  await page.locator('#barcodeIn').fill('12345');
+  await tap(page, '[data-act="lookup"]');
+  await expect(page.locator('.err')).toContainText('doesn’t look like a barcode');
+  await page.locator('#barcodeIn').fill('4006381333931');
+  await tap(page, '[data-act="lookup"]');
+  await expect(page.locator('.err')).toContainText('isn’t in Open Food Facts');
+
+  /* a known one opens for review with its serving, and is saved to my foods */
+  await page.locator('#barcodeIn').fill('5901234123457');
+  await tap(page, '[data-act="lookup"]');
+  await expect(page.locator('#titleIn')).toHaveValue('Skyr, Dairy Co');
+  await expect(page.locator('#g0')).toHaveValue('150');
+  await expect(page.locator('.item .badge')).toHaveText('barcode');
+  await expect(page.locator('#v0')).toContainText('95 kcal');
+  await tap(page, '[data-act="commit"]');
+  const foods = Object.values((await saved(page)).foods) as Array<Record<string, unknown>>;
+  expect(foods).toHaveLength(1);
+  expect(foods[0]).toMatchObject({ name: 'Skyr, Dairy Co', from: 'off', ref: '5901234123457' });
+
+  /* the second time it comes from my foods, without asking the internet */
+  expect(lookups).toHaveLength(2);
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-mode="search"]');
+  await tap(page, '[data-act="barcode"]');
+  await page.locator('#barcodeIn').fill('5901234123457');
+  await tap(page, '[data-act="lookup"]');
+  await expect(page.locator('.item .badge')).toHaveText('mine');
+  expect(lookups).toHaveLength(2);
+  await expectNoErrors(errors);
+});
+
 test('saved meals: log, edit the entry, delete with two taps', async ({ page }) => {
   const errors = await openWith(page, SAMPLE);
   await tap(page, '[data-tab="meals"]');

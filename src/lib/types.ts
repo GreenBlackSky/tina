@@ -10,7 +10,7 @@ export interface Per100 {
 }
 
 /** Where an item's numbers came from, shown as a small badge. */
-export type ItemSource = 'usda' | 'custom' | 'label' | 'est' | 'recipe';
+export type ItemSource = 'usda' | 'custom' | 'label' | 'est' | 'recipe' | 'barcode';
 
 /** One food in a logged entry, a saved meal or a draft. */
 export interface Item {
@@ -33,7 +33,7 @@ export interface Entry {
   t: string;
   meal: MealSlot;
   title: string;
-  /** how it was added: photo, label, text, search, meal, manual */
+  /** how it was added: photo, label, text, search, barcode, meal, manual */
   source: string;
   items: Item[];
   editedAt?: string;
@@ -59,12 +59,16 @@ export interface SavedMeal {
   tags?: string[];
 }
 
-/** 'foods/{id}': a food saved from a nutrition label. */
+/** 'foods/{id}': a food saved from a nutrition label or a barcode. */
 export interface CustomFood {
   id: string;
   name: string;
   per100: Per100;
   createdAt?: string;
+  /** where it was looked up: 'off' = Open Food Facts (missing for labels) */
+  from?: 'off';
+  /** the product's barcode, so it is never saved twice */
+  ref?: string;
 }
 
 export type Sex = 'male' | 'female';
