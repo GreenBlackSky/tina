@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import {
   expectNoErrors,
   fakeClaude,
@@ -138,6 +139,70 @@ test('a refused key says so', async ({ page }) => {
   await page.locator('#textIn').fill('a banana');
   await tap(page, '[data-act="run"]');
   await expect(page.locator('.err')).toContainText('API key was refused');
+  await expectNoErrors(errors);
+});
+
+test('the AI log keeps each estimate with what was saved, and saves as a file', async ({
+  page,
+}) => {
+  const errors = await openFresh(page);
+  await fakeClaude(page, {
+    title: 'Eggs',
+    items: [{ name: 'fried egg', key: 'egg_fried', grams: 100, per100: null }],
+    comment: '',
+  });
+  await setKey(page);
+  await tap(page, '[data-act="ailog"][data-on="1"]');
+  expect(await page.evaluate(() => localStorage.getItem('tina.ai-log'))).toBe('1');
+
+  /* one estimate, its grams changed, then saved */
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-mode="text"]');
+  await page.locator('#textIn').fill('two fried eggs');
+  await tap(page, '[data-act="run"]');
+  await page.locator('#g0').fill('120');
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('.erow')).toHaveCount(1);
+
+  /* a second one, closed without saving */
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-mode="text"]');
+  await page.locator('#textIn').fill('an egg');
+  await tap(page, '[data-act="run"]');
+  await tap(page, '[data-act="canceldraft"]');
+
+  await tap(page, '[data-tab="settings"]');
+  await expect(page.locator('[data-ailog-count]')).toHaveText('2 estimates logged.');
+  const download = page.waitForEvent('download');
+  await tap(page, '[data-act="saveailog"]');
+  const file = await (await download).path();
+  const log = JSON.parse(readFileSync(file, 'utf8')) as {
+    format: string;
+    records: Array<{
+      ai: string;
+      kind: string;
+      text: string;
+      reply: { title: string };
+      proposed: Array<{ grams: number }>;
+      outcome: { action: string; items?: Array<{ grams: number }> };
+    }>;
+  };
+  expect(log.format).toBe('ai-log');
+  expect(log.records).toHaveLength(2);
+  const [first, second] = log.records;
+  expect(first.ai).toContain('claude-sonnet-5-5');
+  expect(first.text).toBe('two fried eggs');
+  expect(first.reply.title).toBe('Eggs');
+  expect(first.proposed[0].grams).toBe(100);
+  expect(first.outcome.action).toBe('saved');
+  expect(first.outcome.items![0].grams).toBe(120);
+  expect(second.outcome.action).toBe('discarded');
+
+  /* never in the app's own data (backups, sync) */
+  expect(JSON.stringify(await saved(page))).not.toContain('two fried eggs');
+  await tap(page, '[data-act="clearailog"]');
+  await tap(page, '[data-act="clearailog"]');
+  await expect(page.locator('[data-ailog-count]')).toHaveCount(0);
   await expectNoErrors(errors);
 });
 

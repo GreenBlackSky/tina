@@ -20,6 +20,25 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+/** A small JPEG copy of a photo, as a data: URL, for the AI log ('' if it
+    can't be opened). */
+export async function thumbnail(blob: Blob, side = 320): Promise<string> {
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = await loadImage(url);
+    const scale = Math.min(1, side / Math.max(image.naturalWidth || 1, image.naturalHeight || 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.7);
+  } catch {
+    return '';
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function prepareImage(file: File): Promise<PreparedImage> {
   let url: string | undefined;
   try {

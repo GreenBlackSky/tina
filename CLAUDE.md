@@ -87,6 +87,10 @@ with no choice made, Claude if a key is set, else Gemini).
 - Tests fake the Claude API with `page.route` (tests/helpers.ts
   `fakeClaude`, after `setKey` picks Claude); never put a real key in a test.
 - The key stays in the browser; there's no plan to move it behind a server.
+- `lib/ailog.ts` — the AI log (Targets → AI, off by default,
+  `tina.ai-log` in localStorage): each estimate's request, reply, timing and
+  what was finally saved, in IndexedDB (`tina-ai-log`), never in the
+  database. "Save AI log" downloads it as JSON for analysis.
 
 ## Data
 

@@ -2,7 +2,8 @@
 
 Built so far: Google sign-in (the Account card, `db/auth.ts`), Firebase
 Hosting (site `tina-gbs`; pushing a version tag deploys it, see
-`.github/workflows/release.yml`), Firebase sync and Gemini (below).
+`.github/workflows/release.yml`), Firebase sync, Gemini and the AI log
+(below).
 
 ## Firebase sync (built)
 
@@ -73,9 +74,9 @@ Still to do:
 - Tests: signed out only (the tests can't sign in), so the Gemini request
   itself is checked by hand.
 
-## An AI log, to see how good the estimates are
+## An AI log, to see how good the estimates are (built)
 
-A record of every estimate, kept for a
+Built in `lib/ailog.ts` and the AI card. A record of every estimate, kept for a
 few days of real use and then saved as a file to be read through (by hand
 or by Claude): how often the AI picks the right food, how far its grams
 are off, which foods it misses in the table, how slow each model is, and

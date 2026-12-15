@@ -20,6 +20,7 @@
     type Provider,
   } from '../lib/estimate';
   import { account } from '../lib/account.svelte';
+  import { clearRecords, countRecords, downloadLog, logOn, setLogOn } from '../lib/ailog';
   import { ui } from '../lib/state.svelte';
   import { toast } from '../lib/ui/toast.svelte';
 
@@ -53,6 +54,47 @@
     keyInput = '';
     ui.estimatorVersion++;
     toast('Claude is set up on this device');
+  }
+
+  /* the AI log */
+  let logging = $state(logOn());
+  let logCount = $state<number | null>(null);
+  let clearArmed = $state(false);
+
+  async function recount(): Promise<void> {
+    try {
+      logCount = await countRecords();
+    } catch {
+      logCount = null;
+    }
+  }
+  void recount();
+
+  function setLogging(on: boolean): void {
+    logging = on;
+    setLogOn(on);
+    toast(on ? 'AI log on: estimates are kept on this device' : 'AI log off');
+  }
+
+  async function saveLog(): Promise<void> {
+    try {
+      const count = await downloadLog();
+      toast(`Saved ${count} estimate${count === 1 ? '' : 's'}`);
+    } catch {
+      toast('Couldn’t save the AI log.');
+    }
+  }
+
+  async function clearLog(): Promise<void> {
+    if (!clearArmed) {
+      clearArmed = true;
+      setTimeout(() => (clearArmed = false), 3500);
+      return;
+    }
+    clearArmed = false;
+    await clearRecords();
+    await recount();
+    toast('AI log cleared');
   }
 
   function remove(): void {
@@ -139,4 +181,43 @@
       {/if}
     </div>
   {/if}
+
+  <!-- svelte-ignore a11y_label_has_associated_control (a heading for the chips) -->
+  <label class="fl">AI log</label>
+  <div class="chips" role="group" aria-label="AI log">
+    <button
+      type="button"
+      data-act="ailog"
+      data-on="0"
+      aria-pressed={!logging}
+      onclick={() => setLogging(false)}>Off</button
+    >
+    <button
+      type="button"
+      data-act="ailog"
+      data-on="1"
+      aria-pressed={logging}
+      onclick={() => setLogging(true)}>On</button
+    >
+  </div>
+  <p class="hint">
+    Keeps every estimate on this device — what was sent (with a small copy of the photo), what came
+    back, and what you saved in the end — so you can save it as a file and see how good the
+    estimates are. Not in backups, not synced. The last 14 days are kept.
+  </p>
+  {#if logCount}
+    <div class="hint num" data-ailog-count>
+      {logCount} estimate{logCount === 1 ? '' : 's'} logged.
+    </div>
+  {/if}
+  <div class="row-actions">
+    <button type="button" class="btn" data-act="saveailog" onclick={saveLog}>Save AI log</button>
+    <button
+      type="button"
+      class="btn danger"
+      class:armed={clearArmed}
+      data-act="clearailog"
+      onclick={clearLog}>{clearArmed ? 'Tap again to clear' : 'Clear'}</button
+    >
+  </div>
 </section>

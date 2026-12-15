@@ -1,3 +1,4 @@
+import { addRecord, setOutcome } from './ailog';
 import { addDays, mealByHour, mondayOf, nowISO, today, uid } from './dates';
 import { database, DbError, local, onDatabase } from './db';
 import { account } from './account.svelte';
@@ -62,6 +63,8 @@ export interface Draft {
   origDate?: string;
   /** where Cancel goes back to */
   returnTo?: View;
+  /** the AI log's records for the estimates in this draft */
+  logIds?: string[];
 }
 
 const DEFAULT_SETTINGS: Settings = { kcal: 2000, p: 150, c: 200, f: 65, isSet: false };
@@ -323,11 +326,21 @@ function resetCapture(): void {
   ui.fileNote = '';
 }
 
+/** The last answer from the AI, for the AI log. */
+let lastReply: unknown;
+
+async function ask(
+  prompt: string,
+  images: Blob[] | undefined,
+  signal: AbortSignal,
+): Promise<Record<string, unknown> | null> {
+  const reply = await estimator()!.json(prompt, { images, signal });
+  lastReply = reply;
+  return reply as Record<string, unknown> | null;
+}
+
 async function readLabel(target: CaptureTarget, signal: AbortSignal): Promise<Item[] | null> {
-  const result = (await estimator()!.json(labelPrompt(ui.notes), {
-    images: [ui.file!],
-    signal,
-  })) as Record<string, unknown> | null;
+  const result = await ask(labelPrompt(ui.notes), [ui.file!], signal);
   const per100 = cleanPer100(result?.per100);
   if (!per100) {
     ui.error = String(result?.comment || '') || 'Couldn’t read a nutrition label in that photo.';
@@ -369,10 +382,7 @@ async function estimateMeal(
     vegetarian: isVegetarian(),
     foods: foodList(),
   });
-  const result = (await estimator()!.json(prompt, {
-    images: kind === 'photo' ? [ui.file!] : undefined,
-    signal,
-  })) as Record<string, unknown> | null;
+  const result = await ask(prompt, kind === 'photo' ? [ui.file!] : undefined, signal);
   const raw = Array.isArray(result?.items) ? (result.items as unknown[]).slice(0, MAX_ITEMS) : [];
   const items = raw
     .map((value): Item | null => {
@@ -434,7 +444,21 @@ export async function runEstimate(
   ui.busy = kind;
   ui.busyTarget = target;
   abortController = new AbortController();
+  /* what the AI log needs, taken before the capture is cleared */
+  const sent = {
+    t: nowISO(),
+    ai: estimator()!.name,
+    kind,
+    target,
+    text: kind === 'text' ? ui.text : undefined,
+    notes: kind === 'text' ? undefined : ui.notes,
+    vegetarian: isVegetarian(),
+    image: kind === 'text' ? undefined : (ui.file ?? undefined),
+  };
+  const started = performance.now();
+  lastReply = undefined;
   let added: Item[] | null = null;
+  let failed = '';
   try {
     added =
       kind === 'label'
@@ -442,11 +466,29 @@ export async function runEstimate(
         : await estimateMeal(kind, target, abortController.signal);
   } catch (e) {
     const code = e instanceof EstimateError ? e.code : '';
+    failed = code || 'unknown';
     if (code !== 'cancelled') {
       console.warn('Estimate failed:', e); // the service's own words, for debugging
     }
     ui.error = errorMessage(e) + (code && code !== 'cancelled' ? ` (${code})` : '');
   } finally {
+    /* a new review shows the draft's items; "add to this meal" returns them */
+    let proposed: Item[] | undefined;
+    if (added?.length) {
+      proposed = added;
+    } else if (added && ui.draft) {
+      proposed = ui.draft.items;
+    }
+    const logId = addRecord({
+      ...sent,
+      ms: Math.round(performance.now() - started),
+      reply: lastReply,
+      error: failed || undefined,
+      proposed,
+    });
+    if (logId && added && ui.draft) {
+      ui.draft.logIds = [...(ui.draft.logIds ?? []), logId];
+    }
     if (added) {
       if (added.length && ui.draft) {
         ui.draft.items.push(...added);
@@ -588,6 +630,7 @@ export function logEntryAgain(entry: Entry): void {
 
 export function cancelDraft(): void {
   const back = ui.draft?.returnTo;
+  setOutcome(ui.draft?.logIds, { action: 'discarded', mode: ui.draft?.mode });
   abortController?.abort();
   ui.draft = null;
   ui.addMode = null;
@@ -636,6 +679,14 @@ export async function commitDraft(): Promise<void> {
     return;
   }
   const title = (draft.title || '').trim() || titleFrom(items);
+  setOutcome(draft.logIds, {
+    action: 'saved',
+    mode: draft.mode,
+    date: draft.mode === 'log' || draft.mode === 'editEntry' ? draft.date : undefined,
+    meal: draft.mode === 'log' || draft.mode === 'editEntry' ? draft.meal : undefined,
+    title,
+    items,
+  });
 
   if (draft.mode === 'editMeal' || draft.mode === 'newMeal') {
     const base: Partial<SavedMeal> =
