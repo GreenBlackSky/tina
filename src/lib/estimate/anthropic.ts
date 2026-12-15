@@ -7,10 +7,9 @@ import { EstimateError, type EstimateOptions, type Estimator } from './types';
    Anthropic allows it only when the request says, with the
    'anthropic-dangerous-direct-browser-access' header, that the caller knows
    the key is visible to anyone who can use this browser. That is acceptable
-   for a personal app with one user, with a key that has a spending limit. For
-   anything shared, the key belongs on a server (a Firebase function) — see
-   docs/ROADMAP.md. The key lives only in this browser's localStorage: never
-   in the code, the database or a backup file. */
+   for a personal app with one user, with a key that has a spending limit.
+   The key lives only in this browser's localStorage: never in the code, the
+   database or a backup file. */
 
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const API_VERSION = '2023-06-01';

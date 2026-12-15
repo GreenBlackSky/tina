@@ -86,8 +86,7 @@ with no choice made, Claude if a key is set, else Gemini).
   per-100 g values and get the "estimate" badge.
 - Tests fake the Claude API with `page.route` (tests/helpers.ts
   `fakeClaude`, after `setKey` picks Claude); never put a real key in a test.
-- Planned: move the key behind a Firebase function (see docs/ROADMAP.md);
-  only `currentEstimator()` should need to change.
+- The key stays in the browser; there's no plan to move it behind a server.
 
 ## Data
 

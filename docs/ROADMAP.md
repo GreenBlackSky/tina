@@ -73,39 +73,31 @@ Still to do:
 - Tests: signed out only (the tests can't sign in), so the Gemini request
   itself is checked by hand.
 
-## Claude without a key in the browser
+## An AI log, to see how good the estimates are
 
-Today the user's API key sits in the browser (fine for one person's own
-devices). Now that Gemini needs no key, this may not be needed. Otherwise, before
-the app is shared, or if the key should not live on the phone, move it
-behind a server. The options, cheapest first:
+A record of every estimate, kept for a
+few days of real use and then saved as a file to be read through (by hand
+or by Claude): how often the AI picks the right food, how far its grams
+are off, which foods it misses in the table, how slow each model is, and
+whether Gemini or Claude does better.
 
-1. **A Firebase Cloud Function** holding the key (as a secret) and calling
-   the Anthropic API. Calling outside services from Functions needs the
-   Blaze (pay-as-you-go) plan; its free allowance covers personal use, but
-   a card must be on file. The app sends the prompt and photo to the
-   function instead of to Anthropic; only `currentEstimator()` changes.
-2. **A small proxy elsewhere** on a free tier (e.g. a Cloudflare Worker),
-   keeping Firebase on the free Spark plan.
-
-Whichever is used, the function should check the caller is signed in
-(Firebase Auth) so it cannot be used by strangers.
-
-## Typing a food or meal in by hand
-
-Today every item comes from Search, a photo or a label: "New saved meal"
-starts empty but its items can only be added that way, and My foods only
-fills from label photos. Missing: a way to type the numbers in yourself.
-
-- **On Add**: a "Type it in" choice next to the camera and Search — a
-  name, grams, and kcal / protein / carbs / fat (per 100 g, or for the
-  whole portion and worked back to per 100 g). It joins the draft as a
-  normal item; the entry's `source` is `manual` (already a known value).
-- **Under My foods**: a "New food" button with the same fields per 100 g,
-  saved as a normal `foods/{id}` document, so it shows in Search after.
-- The same "Type it in" works inside a new or edited saved meal.
-
-No new saved fields; old backups keep importing.
+- **A switch** on the AI card: "Keep an AI log" (off by default), with
+  "Save AI log" (downloads `tina-ai-log-YYYY-MM-DD.json`) and "Clear".
+  Saved per device, in IndexedDB (photos would overflow localStorage), never
+  in the database: it must not reach a backup or Firestore.
+- **One record per estimate** (photo, label or text): time, provider and
+  model, kind, the typed text and note, a small copy of the photo (about
+  320 px JPEG, so the photo can be looked at again), how long the call
+  took, the reply exactly as it came back, and the error code if it failed.
+- **What happened next**, added to the same record: discarded, or saved —
+  then the items as saved next to the ones the AI proposed (grams changed,
+  items removed or added, a different food picked in Search), plus the
+  meal and date. A comparison of the AI's guess with what was really
+  eaten is the most useful part.
+- Kept to the last 14 days or 500 records, whichever is less; older ones
+  drop off.
+- Tests: with the Claude fake, an estimate then a save leaves one record
+  with both the reply and the saved items; the log isn't in a backup.
 
 ## Foods from the internet: online search and barcodes
 
@@ -155,18 +147,6 @@ Saving: a picked food becomes a normal `foods/{id}` document, with two new
 optional fields, `from: 'usda' | 'off'` and `ref` (fdcId or barcode), so
 the same food is never saved twice. Old backups keep importing. Tests fake
 both services with `page.route`, like Claude.
-
-## A light theme ("day eyes")
-
-Not to be implemented until asked. Tina is always dark ("Night eyes"). The
-light version was sketched: a warm light grey page with white cards, the
-eye kept as it is (yellow iris, dark pupil), and a deeper gold (about
-`#C49410`) wherever yellow sits on a light background, so text stays
-readable. To do: a second set of colour tokens in `app.css`, a switch —
-Match device / Light / Dark — saved per device in localStorage (not in the
-database, so it never reaches a backup), a place for it (Targets, next to
-the AI settings and backup cards), and the `theme-color` meta tag and
-manifest colours following the choice.
 
 ## Changed during the port
 
