@@ -37,7 +37,7 @@ import { toast } from './ui/toast.svelte';
    changes — like a spreadsheet recalculating. */
 
 export type View = 'today' | 'meals' | 'add' | 'week' | 'settings';
-export type CaptureMode = 'photo' | 'label' | 'text' | 'search' | 'meal';
+export type CaptureMode = 'photo' | 'label' | 'text' | 'search' | 'barcode' | 'meal';
 /** Which capture widget a request belongs to: the Add screen, or "add to this meal". */
 export type CaptureTarget = 'new' | 'append';
 

@@ -86,7 +86,7 @@
 {#if !draft}
   <h1 class="ptitle">Add food</h1>
   <Capture target="new" />
-  {#if ui.mode !== 'search'}
+  {#if ui.mode !== 'search' && ui.mode !== 'barcode'}
     <p class="hint" style="margin-top:14px">
       Estimates from photos are usually within 20–30%. Portion size is the hard part, so check the
       grams before saving.

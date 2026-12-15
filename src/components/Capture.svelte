@@ -1,7 +1,7 @@
 <!--
   How food gets in: a meal photo, a label photo, a typed description (Gemini or
-  Claude estimates those), a search of the food table, or — when adding to a meal —
-  a saved meal. Used on the Add screen (target "new": the result opens for
+  Claude estimates those), a search of the food table, a barcode, or — when
+  adding to a meal — a saved meal. Used on the Add screen (target "new": the result opens for
   review) and inside the review (target "append": the result is added).
 -->
 <script lang="ts">
@@ -36,10 +36,11 @@
   const modes = $derived.by((): Array<[CaptureMode, string]> => {
     if (isNew) {
       return [
-        ['photo', 'Meal photo'],
+        ['photo', 'Photo'],
         ['label', 'Label'],
         ['text', 'Text'],
         ['search', 'Search'],
+        ['barcode', 'Barcode'],
       ];
     }
     const base: Array<[CaptureMode, string]> = [
@@ -47,6 +48,7 @@
       ['label', 'Label'],
       ['text', 'Text'],
       ['search', 'Search'],
+      ['barcode', 'Barcode'],
     ];
     const draftMode = ui.draft?.mode ?? 'log';
     return draftMode !== 'editMeal' && draftMode !== 'newMeal'
@@ -103,7 +105,7 @@
   class="seg"
   role="group"
   aria-label="How to add"
-  style="grid-template-columns:repeat({modes.length},minmax(0,1fr))"
+  style="grid-template-columns:repeat({modes.length > 5 ? 3 : modes.length},minmax(0,1fr))"
 >
   {#each modes as [key, label] (key)}
     <button
@@ -197,12 +199,13 @@
     >
   </div>
 {:else if mode === 'search'}
-  <BarcodeScan {target} />
   <FoodSearch placeholder={isNew ? 'tofu, rice, banana…' : 'Search foods…'} />
   <div class="hint">
     {foodList().length} foods{data.foods.length ? `, ${data.foods.length} of them yours` : ''}.
     Values per 100 g.
   </div>
+{:else if mode === 'barcode'}
+  <BarcodeScan {target} />
 {:else if mode === 'meal'}
   <MealPick />
 {/if}

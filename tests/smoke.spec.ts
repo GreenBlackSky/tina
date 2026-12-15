@@ -238,8 +238,7 @@ test('a barcode finds a product, which is then kept in my foods', async ({ page 
     });
   });
   await tap(page, '[data-tab="add"]');
-  await tap(page, '[data-mode="search"]');
-  await tap(page, '[data-act="barcode"]');
+  await tap(page, '[data-mode="barcode"]');
 
   /* not a barcode, then an unknown one */
   await page.locator('#barcodeIn').fill('12345');
@@ -264,11 +263,16 @@ test('a barcode finds a product, which is then kept in my foods', async ({ page 
   /* the second time it comes from my foods, without asking the internet */
   expect(lookups).toHaveLength(2);
   await tap(page, '[data-tab="add"]');
-  await tap(page, '[data-mode="search"]');
-  await tap(page, '[data-act="barcode"]');
+  await tap(page, '[data-mode="barcode"]');
   await page.locator('#barcodeIn').fill('5901234123457');
   await tap(page, '[data-act="lookup"]');
   await expect(page.locator('.item .badge')).toHaveText('mine');
+
+  /* "Add to this meal" has the tab too */
+  await tap(page, '[data-act="addmode"][data-mode="barcode"]');
+  await page.locator('[data-barcode-panel] #barcodeIn').fill('5901234123457');
+  await tap(page, '[data-act="lookup"]');
+  await expect(page.locator('.item .badge')).toHaveCount(2);
   expect(lookups).toHaveLength(2);
   await expectNoErrors(errors);
 });

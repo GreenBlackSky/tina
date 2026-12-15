@@ -102,7 +102,7 @@ whether Gemini or Claude does better.
 
 ## Barcodes (built)
 
-Under Add → Search (and "Add to this meal" → Search), "Scan a barcode"
+A Barcode tab on Add (and in "Add to this meal")
 (`components/BarcodeScan.svelte`, `lib/barcode.ts`): the live camera where
 the browser has `BarcodeDetector` and the page is https or localhost, a
 photo of the barcode where only the detector is there, and the number
