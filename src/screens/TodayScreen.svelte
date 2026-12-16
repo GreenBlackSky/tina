@@ -123,7 +123,11 @@
 </div>
 
 <div class="hero">
-  <Eye fraction={eaten} label="{fmt(totals.kcal)} of {fmt(goals.kcal)} kcal eaten. {eye.mood}." />
+  <Eye
+    fraction={eaten}
+    date={ui.date}
+    label="{fmt(totals.kcal)} of {fmt(goals.kcal)} kcal eaten. {eye.mood}."
+  />
   <span class="rv num" class:over>{fmt(Math.abs(left))}</span>
   <span class="rl">{over ? 'kcal over' : 'kcal left'}</span>
   <span class="kbar" aria-hidden="true"
