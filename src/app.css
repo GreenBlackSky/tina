@@ -1129,6 +1129,9 @@ nav.tabs .fab svg {
   font-weight: 700;
   color: var(--ink);
 }
+.fl .opt {
+  font-weight: 500;
+}
 .addrow.small {
   font-size: 14px;
   padding: 11px 0;

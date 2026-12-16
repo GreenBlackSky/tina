@@ -10,7 +10,7 @@ export interface Per100 {
 }
 
 /** Where an item's numbers came from, shown as a small badge. */
-export type ItemSource = 'usda' | 'custom' | 'label' | 'est' | 'recipe' | 'barcode';
+export type ItemSource = 'usda' | 'custom' | 'label' | 'est' | 'recipe' | 'barcode' | 'meal';
 
 /** One food in a logged entry, a saved meal or a draft. */
 export interface Item {
@@ -25,8 +25,10 @@ export interface Item {
   /** the unit the amount was typed in ('tbsp', 'slice', 'serving'…); the
       amount itself is always `grams` */
   unit?: string;
-  /** grams in one serving, from a barcode or a label */
+  /** grams in one serving, from a barcode or a label; a portion of a meal */
   serving?: number;
+  /** a saved meal used as one food ("Chili · 250 g"), src 'meal' */
+  mealId?: string;
 }
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -42,6 +44,8 @@ export interface Entry {
   source: string;
   items: Item[];
   editedAt?: string;
+  /** the saved meal it was logged from, if any */
+  mealId?: string;
 }
 
 /** 'days/{YYYY-MM-DD}': everything logged on one day. */
@@ -62,6 +66,10 @@ export interface SavedMeal {
   note?: string;
   recipeId?: string;
   tags?: string[];
+  /** what it makes: the cooked weight in grams, and/or how many portions.
+      Either one lets other meals use it as one food, by the gram. */
+  makes?: number;
+  portions?: number;
 }
 
 /** 'foods/{id}': a food saved from a nutrition label or a barcode. */

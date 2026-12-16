@@ -51,6 +51,8 @@
         return { text: 'recipe', className: 'badge' };
       case 'barcode':
         return { text: 'barcode', className: 'badge' };
+      case 'meal':
+        return { text: 'meal', className: 'badge est' };
       default:
         return null;
     }
@@ -166,6 +168,38 @@
     {#if draft.mode === 'newMeal'}
       <div class="hint">
         Build it from foods, label photos or other saved meals. Nothing is logged until you use it.
+      </div>
+    {/if}
+    {#if isMeal}
+      <div class="grid2" style="margin-top:2px">
+        <div>
+          <label class="fl" for="makesIn">Cooked weight <span class="opt">(optional)</span></label>
+          <span class="gram"
+            ><input
+              type="number"
+              inputmode="decimal"
+              min="0"
+              id="makesIn"
+              placeholder="e.g. 1800"
+              bind:value={draft.makes}
+            /></span
+          >
+        </div>
+        <div>
+          <label class="fl" for="portionsIn">Portions <span class="opt">(optional)</span></label>
+          <input
+            type="number"
+            inputmode="numeric"
+            min="0"
+            id="portionsIn"
+            placeholder="e.g. 6"
+            bind:value={draft.portions}
+          />
+        </div>
+      </div>
+      <div class="hint">
+        Fill one in to use this meal inside others as one food, by the gram or by the portion: weigh
+        the pot when it's done.
       </div>
     {/if}
     {#if draft.comment}<div class="comment">{draft.comment}</div>{/if}

@@ -97,6 +97,67 @@ export function recentFoods(
   return found;
 }
 
+/* ---------------- saved meals inside other meals ---------------- */
+
+/** The weight a saved meal makes: its cooked weight, else its foods' grams. */
+export function mealWeight(meal: SavedMeal): number {
+  return meal.makes && meal.makes > 0
+    ? meal.makes
+    : (meal.items ?? []).reduce((sum, item) => sum + (Number(item.grams) || 0), 0);
+}
+
+/** Can this meal be used as one food? Only once it says what it makes. */
+export const isNestable = (meal: SavedMeal): boolean =>
+  Boolean((meal.makes && meal.makes > 0) || (meal.portions && meal.portions > 0));
+
+/** A saved meal's values per 100 g of what it makes. */
+export function mealPer100(meal: SavedMeal): Per100 {
+  const weight = mealWeight(meal);
+  const total = sumItems(meal.items);
+  const per = (n: number): number => (weight > 0 ? Math.round((n * 1000) / weight) / 10 : 0);
+  return { kcal: per(total.kcal), p: per(total.p), c: per(total.c), f: per(total.f) };
+}
+
+/** A saved meal as one food in another: "Chili · 250 g" (a portion, when it
+    has portions). */
+export function mealAsItem(meal: SavedMeal): Item {
+  const weight = mealWeight(meal);
+  const portion = meal.portions && meal.portions > 0 ? r1(weight / meal.portions) : 0;
+  return {
+    name: meal.name,
+    key: null,
+    grams: portion || Math.min(100, r0(weight)),
+    per100: mealPer100(meal),
+    src: 'meal',
+    mealId: meal.id,
+    ...(portion ? { serving: portion, unit: 'portion' } : {}),
+  };
+}
+
+/** Does `outer` use `inner`, directly or through meals inside it? A meal
+    can't be put inside one that it contains, or inside itself. */
+export function mealContains(
+  meals: SavedMeal[],
+  outerId: string | undefined,
+  innerId: string | undefined,
+  seen = new Set<string>(),
+): boolean {
+  if (!outerId || !innerId) {
+    return false;
+  }
+  if (outerId === innerId) {
+    return true;
+  }
+  if (seen.has(outerId)) {
+    return false;
+  }
+  seen.add(outerId);
+  const outer = meals.find((meal) => meal.id === outerId);
+  return (outer?.items ?? []).some(
+    (item) => item.mealId && mealContains(meals, item.mealId, innerId, seen),
+  );
+}
+
 /** The ways an item's amount can be typed: grams first, then the table's
     spoons, slices or pieces, then a serving from its label or barcode. */
 export function unitsFor(item: Item, custom: CustomFood[]): Unit[] {
@@ -106,7 +167,7 @@ export function unitsFor(item: Item, custom: CustomFood[]): Unit[] {
     : undefined;
   const serving = item.serving || own;
   if (serving && serving > 0) {
-    units.push(['serving', serving]);
+    units.push([item.mealId ? 'portion' : 'serving', serving]);
   }
   return units;
 }

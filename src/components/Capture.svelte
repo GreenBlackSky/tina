@@ -65,17 +65,14 @@
         ['barcode', 'Barcode'],
       ];
     }
-    const base: Array<[CaptureMode, string]> = [
+    return [
       ['photo', 'Photo'],
       ['label', 'Label'],
       ['text', 'Text'],
       ['search', 'Search'],
       ['barcode', 'Barcode'],
+      ['meal', 'Saved'],
     ];
-    const draftMode = ui.draft?.mode ?? 'log';
-    return draftMode !== 'editMeal' && draftMode !== 'newMeal'
-      ? [...base, ['meal', 'Saved']]
-      : base;
   });
 
   /** Why the AI cannot be used for this mode right now ('' when it can). */

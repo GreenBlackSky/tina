@@ -413,6 +413,47 @@ test('saved meals: log, edit the entry, delete with two taps', async ({ page }) 
   await expectNoErrors(errors);
 });
 
+test('a saved meal that says what it makes goes into another as one food', async ({ page }) => {
+  const errors = await openWith(page, SAMPLE);
+  await tap(page, '[data-tab="meals"]');
+  await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="editmeal"]');
+  /* not offered inside itself */
+  await tap(page, '[data-act="openadd"]');
+  await tap(page, '[data-act="addmode"][data-mode="meal"]');
+  await expect(page.locator('[data-act="pickmeal"]:has-text("Tofu rice bowl")')).toHaveCount(0);
+  await tap(page, '[data-act="closeadd"]');
+  await page.locator('#makesIn').fill('400');
+  await tap(page, '[data-act="commit"]');
+  const total = await page
+    .locator('.meal:has-text("Tofu rice bowl") b.num')
+    .textContent()
+    .then((text) => Number((text ?? '').replace(/\D/g, '')));
+
+  await tap(page, '[data-act="newmeal"]');
+  await page.locator('#titleIn').fill('Bowl and more');
+  await tap(page, '[data-act="openadd"]');
+  await tap(page, '[data-act="addmode"][data-mode="meal"]');
+  await expect(page.locator('[data-act="pickmeal"]:has-text("Tofu rice bowl")')).toContainText(
+    'makes 400 g',
+  );
+  await tap(page, '[data-act="pickmeal"]:has-text("Tofu rice bowl")');
+  await expect(page.locator('.item[data-i]')).toHaveCount(1);
+  await expect(page.locator('.item .badge')).toHaveText('meal');
+  await page.locator('#g0').fill('200');
+  await expect(page.locator('#totK')).toHaveText(`${Math.round(total / 2)} kcal`);
+  await tap(page, '[data-act="commit"]');
+  const meals = Object.values((await saved(page)).meals) as Array<{
+    name: string;
+    makes?: number;
+    items: Array<{ mealId?: string; src?: string }>;
+  }>;
+  expect(meals.find((meal) => meal.name === 'Tofu rice bowl')?.makes).toBe(400);
+  const outer = meals.find((meal) => meal.name === 'Bowl and more');
+  expect(outer?.items[0]).toMatchObject({ src: 'meal' });
+  expect(outer?.items[0].mealId).toBeTruthy();
+  await expectNoErrors(errors);
+});
+
 test('the calculator sets targets', async ({ page }) => {
   const errors = await openFresh(page);
   await tap(page, '[data-tab="settings"]');

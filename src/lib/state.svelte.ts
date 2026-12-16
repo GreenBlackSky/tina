@@ -13,6 +13,9 @@ import {
   CUSTOM_PREFIX,
   findFood,
   fmt,
+  isNestable,
+  mealAsItem,
+  mealContains,
   r0,
   r1,
   sumItems,
@@ -61,6 +64,11 @@ export interface Draft {
   saveFood?: boolean;
   /** editMeal: which saved meal */
   mealId?: string;
+  /** editMeal, newMeal: what it makes (cooked grams, portions); null when not set */
+  makes?: number | null;
+  portions?: number | null;
+  /** log: the saved meal it was started from */
+  fromMealId?: string;
   /** editEntry: the entry as it was, and its day */
   orig?: Entry;
   origDate?: string;
@@ -704,8 +712,9 @@ export function pickFood(key: string): void {
 /** A saved meal picked while building a meal: its foods are added. */
 export function pickMealInto(id: string): void {
   const meal = data.meals.find((other) => other.id === id);
-  if (meal && ui.draft) {
-    addToDraft(meal.items.map((item) => ({ ...item })));
+  if (meal && ui.draft && !mealContains(data.meals, meal.id, ui.draft.mealId)) {
+    /* a meal that says what it makes goes in as one food; others, food by food */
+    addToDraft(isNestable(meal) ? [mealAsItem(meal)] : copyItems(meal.items));
     toast(`Added ${meal.name}`);
   }
   closeAdd();
@@ -733,6 +742,7 @@ export function startDraftFromMeal(meal: SavedMeal): void {
     title: meal.name,
     source: 'meal',
     items: copyItems(meal.items),
+    fromMealId: meal.id,
   });
   ui.view = 'add';
   window.scrollTo(0, 0);
@@ -758,6 +768,8 @@ export function editSavedMeal(meal: SavedMeal): void {
     mealId: meal.id,
     title: meal.name,
     items: copyItems(meal.items),
+    makes: meal.makes || null,
+    portions: meal.portions || null,
     returnTo: 'meals',
     date: today(),
     meal: 'snack',
@@ -796,6 +808,7 @@ export function logEntryAgain(entry: Entry): void {
     title: entry.title,
     source: 'meal',
     items: entry.items.map((item) => ({ ...item })),
+    fromMealId: entry.mealId,
   });
   ui.view = 'add';
 }
@@ -847,6 +860,7 @@ export async function commitDraft(): Promise<void> {
       src: item.src,
       ...(item.unit && item.unit !== 'g' ? { unit: item.unit } : {}),
       ...(item.serving ? { serving: item.serving } : {}),
+      ...(item.mealId ? { mealId: item.mealId } : {}),
     }));
   if (!items.length) {
     toast('Set a weight for at least one item.');
@@ -865,13 +879,20 @@ export async function commitDraft(): Promise<void> {
   if (draft.mode === 'editMeal' || draft.mode === 'newMeal') {
     const base: Partial<SavedMeal> =
       draft.mode === 'editMeal' ? (data.meals.find((meal) => meal.id === draft.mealId) ?? {}) : {};
+    const rest = { ...base };
+    delete rest.makes;
+    delete rest.portions;
+    const makes = r1(clampNumber(draft.makes, 100_000));
+    const portions = r0(clampNumber(draft.portions, 1000));
     void saveMeal({
-      ...base,
+      ...rest,
       id: draft.mealId || uid(),
       name: title,
       items,
       createdAt: base.createdAt || nowISO(),
       updatedAt: nowISO(),
+      ...(makes ? { makes } : {}),
+      ...(portions ? { portions } : {}),
     });
     finishDraft('meals');
     toast(draft.mode === 'editMeal' ? 'Meal updated' : 'Meal saved');
@@ -912,6 +933,7 @@ export async function commitDraft(): Promise<void> {
     title,
     source: draft.source || 'manual',
     items,
+    ...(draft.fromMealId ? { mealId: draft.fromMealId } : {}),
   };
   const date = draft.date || today();
   void addEntry(date, entry);
