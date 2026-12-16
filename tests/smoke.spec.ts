@@ -64,6 +64,15 @@ test('amounts in spoons: typed as tablespoons, saved as grams', async ({ page })
     entries: Array<{ items: Array<{ grams: number; unit?: string }> }>;
   }>;
   expect(days[0].entries[0].items[0]).toMatchObject({ grams: 32, unit: 'tbsp' });
+
+  /* next time, Search shows it before anything is typed */
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-mode="search"]');
+  await expect(page.locator('[data-recent] button')).toHaveCount(1);
+  await expect(page.locator('[data-recent]')).toContainText('Peanut butter');
+  await expect(page.locator('[data-recent]')).toContainText('Today');
+  await tap(page, '[data-recent] [data-act="pick"]');
+  await expect(page.locator('.review')).toBeVisible();
   await expectNoErrors(errors);
 });
 

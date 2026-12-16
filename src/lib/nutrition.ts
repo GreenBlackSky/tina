@@ -65,6 +65,38 @@ export function searchFoods(query: string, foods: Food[]): Food[] {
     .slice(0, MAX_RESULTS);
 }
 
+/** Foods logged lately, newest first, each once: what Search shows before
+    anything is typed. A product from a barcode or label is found in My foods
+    by its name. */
+export function recentFoods(
+  days: Array<{ date: string; entries: Array<{ t: string; items: Item[] }> }>,
+  foods: Food[],
+  limit = 8,
+): Array<{ food: Food; date: string }> {
+  const byKey = new Map(foods.map((food) => [food.key, food]));
+  const custom = foods.filter((food) => food.src === 'custom');
+  const seen = new Set<string>();
+  const found: Array<{ food: Food; date: string }> = [];
+  const entries = days
+    .flatMap((day) => (day.entries ?? []).map((entry) => ({ date: day.date, entry })))
+    .sort(
+      (a, b) => b.date.localeCompare(a.date) || (b.entry.t || '').localeCompare(a.entry.t || ''),
+    );
+  for (const { date, entry } of entries) {
+    for (const item of entry.items ?? []) {
+      const food = item.key ? byKey.get(item.key) : custom.find((own) => own.name === item.name);
+      if (food && !seen.has(food.key)) {
+        seen.add(food.key);
+        found.push({ food, date });
+        if (found.length >= limit) {
+          return found;
+        }
+      }
+    }
+  }
+  return found;
+}
+
 /** The ways an item's amount can be typed: grams first, then the table's
     spoons, slices or pieces, then a serving from its label or barcode. */
 export function unitsFor(item: Item, custom: CustomFood[]): Unit[] {
