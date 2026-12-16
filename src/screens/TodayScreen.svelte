@@ -7,7 +7,8 @@
   import Eye from '../components/Eye.svelte';
   import MacroLine from '../components/MacroLine.svelte';
   import { account, initial, signIn } from '../lib/account.svelte';
-  import { MEAL_NAME, mealByHour, niceDate, parseDate, today } from '../lib/dates';
+  import { MEAL_NAME, MEALS, mealByHour, niceDate, parseDate, today } from '../lib/dates';
+  import type { MealSlot } from '../lib/types';
   import { eyeState } from '../lib/eye';
   import { fmt, itemValues, mealsThatFit, r0, sumItems } from '../lib/nutrition';
   import {
@@ -32,6 +33,13 @@
     (data.days[ui.date]?.entries ?? [])
       .slice()
       .sort((a, b) => (a.t || '').localeCompare(b.t || '')),
+  );
+  /* the day's entries under their meals, in meal order; empty meals left out */
+  const groups = $derived(
+    MEALS.map(([slot, label]) => {
+      const list = entries.filter((entry) => (entry.meal || 'snack') === slot);
+      return { slot, label, entries: list, kcal: sumItems(list.flatMap((e) => e.items)).kcal };
+    }).filter((group) => group.entries.length),
   );
   const left = $derived(goals.kcal - totals.kcal);
   const over = $derived(left < 0);
@@ -61,8 +69,8 @@
     }
   }
 
-  function addNext(): void {
-    ui.pendingMeal = nextMeal;
+  function addTo(slot: MealSlot): void {
+    ui.pendingMeal = slot;
     go('add');
   }
 </script>
@@ -157,77 +165,101 @@
   </div>
 {/if}
 
-<section class="mealcard" aria-label="Meals">
-  {#if !entries.length}
-    <div class="mempty">
-      {isToday ? "Bowl's empty." : 'Nothing logged on this day.'} Snap your plate, a label, or type what
-      you ate.
+{#each groups as group (group.slot)}
+  <section class="mealcard" aria-label={group.label} data-group={group.slot}>
+    <div class="mhead">
+      <b>{group.label}</b><span class="num"><b>{fmt(group.kcal)}</b> kcal</span>
     </div>
-  {/if}
-  {#each entries as entry (entry.id)}
-    {@const values = sumItems(entry.items)}
-    {@const armed = ui.armed === 'e:' + entry.id}
-    <details class="erow">
-      <summary
-        ><span class="en"
-          ><b>{entry.title}</b><span
-            >{MEAL_NAME[entry.meal] || 'Snack'}{timeOf(entry) && isToday
-              ? ` · ${timeOf(entry)}`
-              : ''}</span
-          ></span
-        ><span class="ek num">{fmt(values.kcal)}</span></summary
-      >
-      <div class="ebody">
-        <MacroLine {values} />
-        <div class="items">
-          {#each entry.items as item, index (index)}
-            <div>
-              <span>{item.name} · {r0(item.grams)}g</span><span class="num"
-                >{fmt(itemValues(item).kcal)}</span
-              >
-            </div>
-          {/each}
-        </div>
-        <div class="row-actions">
-          <button type="button" class="btn" data-act="editentry" onclick={() => editEntry(entry)}
-            >Edit</button
-          >
-          <button
-            type="button"
-            class="btn"
-            data-act="entryagain"
-            onclick={() => logEntryAgain(entry)}>Log again</button
-          >
-          <button
-            type="button"
-            class="btn"
-            data-act="entry2meal"
-            onclick={() => saveEntryAsMeal(entry)}>Save as regular</button
-          >
-          <button
-            type="button"
-            class="btn danger"
-            class:armed
-            data-act="delentry"
-            onclick={() => remove(entry)}>{armed ? 'Tap again to delete' : 'Delete'}</button
-          >
-        </div>
+    {#each group.entries as entry (entry.id)}
+      {@render row(entry)}
+    {/each}
+    <button
+      type="button"
+      class="addrow small"
+      data-act="goadd"
+      data-meal={group.slot}
+      onclick={() => addTo(group.slot)}
+      >{@render plus()}Add to {MEAL_NAME[group.slot].toLowerCase()}</button
+    >
+  </section>
+{/each}
+
+{#if !groups.some((group) => group.slot === nextMeal)}
+  <section class="mealcard" aria-label="Meals">
+    {#if !entries.length}
+      <div class="mempty">
+        {isToday ? "Bowl's empty." : 'Nothing logged on this day.'} Snap your plate, a label, or type
+        what you ate.
       </div>
-    </details>
-  {/each}
-  <button type="button" class="addrow" data-act="goadd" data-meal={nextMeal} onclick={addNext}
-    ><svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2.4"
-      stroke-linecap="round"
-      aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
-    >Add {MEAL_NAME[nextMeal].toLowerCase()}</button
+    {/if}
+    <button
+      type="button"
+      class="addrow"
+      data-act="goadd"
+      data-meal={nextMeal}
+      onclick={() => addTo(nextMeal)}
+      >{@render plus()}Add {MEAL_NAME[nextMeal].toLowerCase()}</button
+    >
+  </section>
+{/if}
+
+{#snippet plus()}
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.4"
+    stroke-linecap="round"
+    aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
   >
-</section>
+{/snippet}
+
+{#snippet row(entry: Entry)}
+  {@const values = sumItems(entry.items)}
+  {@const armed = ui.armed === 'e:' + entry.id}
+  <details class="erow">
+    <summary
+      ><span class="en"
+        ><b>{entry.title}</b>{#if timeOf(entry)}<span>{timeOf(entry)}</span>{/if}</span
+      ><span class="ek num">{fmt(values.kcal)}</span></summary
+    >
+    <div class="ebody">
+      <MacroLine {values} />
+      <div class="items">
+        {#each entry.items as item, index (index)}
+          <div>
+            <span>{item.name} · {r0(item.grams)}g</span><span class="num"
+              >{fmt(itemValues(item).kcal)}</span
+            >
+          </div>
+        {/each}
+      </div>
+      <div class="row-actions">
+        <button type="button" class="btn" data-act="editentry" onclick={() => editEntry(entry)}
+          >Edit</button
+        >
+        <button type="button" class="btn" data-act="entryagain" onclick={() => logEntryAgain(entry)}
+          >Log again</button
+        >
+        <button
+          type="button"
+          class="btn"
+          data-act="entry2meal"
+          onclick={() => saveEntryAsMeal(entry)}>Save as regular</button
+        >
+        <button
+          type="button"
+          class="btn danger"
+          class:armed
+          data-act="delentry"
+          onclick={() => remove(entry)}>{armed ? 'Tap again to delete' : 'Delete'}</button
+        >
+      </div>
+    </div>
+  </details>
+{/snippet}
 
 {#if fits.length}
   <div class="fits">

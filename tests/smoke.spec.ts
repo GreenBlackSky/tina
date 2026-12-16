@@ -346,8 +346,21 @@ test('saved meals: log, edit the entry, delete with two taps', async ({ page }) 
   await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="logmeal"]');
   await tap(page, '[data-act="scale"][data-f="0.5"]');
   await expect(page.locator('#g0')).toHaveValue('75');
+  await tap(page, '[data-act="setmeal"][data-meal="lunch"]');
   await tap(page, '[data-act="commit"]');
   await expect(page.locator('.erow')).toHaveCount(1);
+
+  /* Today groups the day by meal, each with its total */
+  await tap(page, '[data-tab="meals"]');
+  await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="logmeal"]');
+  await tap(page, '[data-act="setmeal"][data-meal="breakfast"]');
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('[data-group]')).toHaveCount(2);
+  await expect(page.locator('[data-group]').first()).toHaveAttribute('data-group', 'breakfast');
+  await page.locator('[data-group="breakfast"] .erow summary').tap();
+  await tap(page, '[data-group="breakfast"] [data-act="delentry"]');
+  await tap(page, '[data-group="breakfast"] [data-act="delentry"]');
+  await expect(page.locator('[data-group]')).toHaveCount(1);
 
   await page.locator('.erow summary').tap();
   await tap(page, '[data-act="editentry"]');

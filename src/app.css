@@ -1078,6 +1078,31 @@ nav.tabs .fab svg {
   padding: 4px 16px;
   margin-top: 18px;
 }
+/* a meal's heading on Today: its name and its total */
+.mhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.mhead > b {
+  font-size: 16px;
+  font-weight: 750;
+}
+.mhead span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.mhead span b {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.addrow.small {
+  font-size: 14px;
+  padding: 11px 0;
+}
 .mempty {
   padding: 14px 0 6px;
   color: var(--muted);
