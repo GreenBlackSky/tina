@@ -1,6 +1,6 @@
 {
   "name": "tina",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Tina \u2014 a calorie and macro log; photograph a plate or a label and Claude estimates it.",
   "private": true,
   "type": "module",
