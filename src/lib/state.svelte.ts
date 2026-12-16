@@ -1,5 +1,5 @@
 import { addRecord, setOutcome } from './ailog';
-import { addDays, mealByHour, mondayOf, nowISO, today, uid } from './dates';
+import { addDays, MEAL_NAME, mealByHour, mondayOf, nowISO, today, uid } from './dates';
 import { database, DbError, local, onDatabase } from './db';
 import { account } from './account.svelte';
 import { currentEstimator, errorMessage, EstimateError, type Estimator } from './estimate';
@@ -67,6 +67,9 @@ export interface Draft {
   returnTo?: View;
   /** the AI log's records for the estimates in this draft */
   logIds?: string[];
+  /** the name was filled in for you (a product's name), so it may follow the
+      meal: "Breakfast" once there are two foods or more */
+  autoTitle?: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = { kcal: 2000, p: 150, c: 200, f: 65, isSet: false };
@@ -96,7 +99,8 @@ export const ui = $state({
   weekStart: mondayOf(today()),
   /** the Add screen's capture mode */
   mode: 'photo' as CaptureMode,
-  /** the review screen's "Add to this meal" mode (null = closed) */
+  /** the review screen's "+ Add food" panel, and its mode */
+  addOpen: false,
   addMode: null as CaptureMode | null,
   file: null as Blob | null,
   fileUrl: null as string | null,
@@ -328,6 +332,44 @@ function newDraft(fields: Partial<Draft>): Draft {
   };
 }
 
+/** "+ Add food" in the review: opens on Search, which shows recent foods. */
+export function openAdd(): void {
+  ui.addOpen = true;
+  ui.addMode = 'search';
+  ui.searchFor = { type: 'add' };
+  ui.search = '';
+  ui.error = '';
+}
+
+export function closeAdd(): void {
+  ui.addOpen = false;
+  ui.addMode = null;
+  if (ui.searchFor?.type === 'add' || ui.searchFor?.type === 'meal') {
+    ui.searchFor = null;
+  }
+  ui.search = '';
+}
+
+/** Foods added to the open review; a name filled in for you follows the meal. */
+function addToDraft(items: Item[]): void {
+  const draft = ui.draft;
+  if (!draft) {
+    return;
+  }
+  draft.items.push(...items);
+  followMeal();
+  closeAdd();
+}
+
+/** With two foods or more, a name that was filled in for you becomes the
+    meal's: "Breakfast". */
+export function followMeal(): void {
+  const draft = ui.draft;
+  if (draft?.mode === 'log' && draft.autoTitle && draft.items.length >= 2) {
+    draft.title = MEAL_NAME[draft.meal];
+  }
+}
+
 function resetCapture(): void {
   clearFile();
   ui.notes = '';
@@ -369,6 +411,7 @@ async function readLabel(target: CaptureTarget, signal: AbortSignal): Promise<It
       items: [item],
       labelFood: { name, per100 },
       saveFood: true,
+      autoTitle: true,
     });
     return [];
   }
@@ -500,9 +543,8 @@ export async function runEstimate(
     }
     if (added) {
       if (added.length && ui.draft) {
-        ui.draft.items.push(...added);
+        addToDraft(added);
         toast(`Added ${added.length} item${added.length > 1 ? 's' : ''}`);
-        ui.addMode = null;
       }
       resetCapture();
     }
@@ -524,6 +566,7 @@ function useBarcodeItem(item: Item, target: CaptureTarget, labelFood?: Draft['la
       items: [item],
       labelFood,
       saveFood: Boolean(labelFood),
+      autoTitle: true,
     });
     return;
   }
@@ -533,9 +576,7 @@ function useBarcodeItem(item: Item, target: CaptureTarget, labelFood?: Draft['la
   } else {
     toast(`Added ${item.name}`);
   }
-  ui.draft?.items.push(item);
-  ui.addMode = null;
-  ui.searchFor = null;
+  addToDraft([item]);
 }
 
 /** A barcode, scanned or typed: a product already in My foods is used at
@@ -612,10 +653,9 @@ export function pickFood(key: string): void {
     const old = ui.draft.items[purpose.index];
     ui.draft.items[purpose.index] = { ...item, grams: old.grams };
   } else if (purpose.type === 'add' && ui.draft) {
-    ui.draft.items.push(item);
-    ui.addMode = null;
+    addToDraft([item]);
   } else {
-    ui.draft = newDraft({ source: 'search', items: [item] });
+    ui.draft = newDraft({ source: 'search', items: [item], autoTitle: true });
   }
   ui.searchFor = null;
   ui.search = '';
@@ -625,12 +665,10 @@ export function pickFood(key: string): void {
 export function pickMealInto(id: string): void {
   const meal = data.meals.find((other) => other.id === id);
   if (meal && ui.draft) {
-    ui.draft.items.push(...meal.items.map((item) => ({ ...item })));
+    addToDraft(meal.items.map((item) => ({ ...item })));
     toast(`Added ${meal.name}`);
   }
-  ui.searchFor = null;
-  ui.search = '';
-  ui.addMode = null;
+  closeAdd();
 }
 
 /* ---------------- drafts ---------------- */
@@ -639,7 +677,7 @@ const copyItems = (items: Item[]): Item[] =>
   items.map((item) => ({ ...item, per100: { ...item.per100 } }));
 
 function openDraft(draft: Draft): void {
-  ui.addMode = null;
+  closeAdd();
   ui.draft = draft;
   ui.searchFor = null;
   ui.search = '';
@@ -721,7 +759,7 @@ export function cancelDraft(): void {
   setOutcome(ui.draft?.logIds, { action: 'discarded', mode: ui.draft?.mode });
   abortController?.abort();
   ui.draft = null;
-  ui.addMode = null;
+  closeAdd();
   clearFile();
   ui.fileNote = '';
   ui.searchFor = null;
@@ -847,7 +885,7 @@ export async function commitDraft(): Promise<void> {
       ...(from && ref ? { from, ref } : {}),
     });
   }
-  ui.addMode = null;
+  closeAdd();
   resetCapture();
   ui.date = date;
   finishDraft('today');

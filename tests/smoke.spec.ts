@@ -272,11 +272,21 @@ test('a barcode finds a product, which is then kept in my foods', async ({ page 
   await tap(page, '[data-act="lookup"]');
   await expect(page.locator('.item .badge')).toHaveText('mine');
 
-  /* "Add to this meal" has the tab too */
+  /* "+ Add food" has the tab too; with two foods the name becomes the meal's */
+  await expect(page.locator('#titleIn')).toHaveValue('Skyr, Dairy Co');
+  await tap(page, '[data-act="openadd"]');
   await tap(page, '[data-act="addmode"][data-mode="barcode"]');
   await page.locator('[data-barcode-panel] #barcodeIn').fill('5901234123457');
   await tap(page, '[data-act="lookup"]');
   await expect(page.locator('.item .badge')).toHaveCount(2);
+  await expect(page.locator('[data-act="openadd"]')).toBeVisible();
+  await expect(page.locator('#titleIn')).toHaveValue(/^(Breakfast|Lunch|Dinner|Snack)$/);
+  await tap(page, '[data-act="setmeal"][data-meal="breakfast"]');
+  await expect(page.locator('#titleIn')).toHaveValue('Breakfast');
+  /* a name typed by hand stays */
+  await page.locator('#titleIn').fill('Skyr twice');
+  await tap(page, '[data-act="setmeal"][data-meal="lunch"]');
+  await expect(page.locator('#titleIn')).toHaveValue('Skyr twice');
   expect(lookups).toHaveLength(2);
   await expectNoErrors(errors);
 });

@@ -76,7 +76,7 @@
     if (isNew) {
       ui.mode = next;
     } else {
-      ui.addMode = ui.addMode === next ? null : next;
+      ui.addMode = next;
     }
     const current = isNew ? ui.mode : ui.addMode;
     if (current === 'search') {

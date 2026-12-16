@@ -10,7 +10,16 @@
   import MacroLine from '../components/MacroLine.svelte';
   import { MEALS, niceDate, today } from '../lib/dates';
   import { fmt, itemValues, r0, r1, sumItems } from '../lib/nutrition';
-  import { cancelDraft, commitDraft, newSavedMeal, scaleDraft, ui } from '../lib/state.svelte';
+  import {
+    cancelDraft,
+    closeAdd,
+    commitDraft,
+    followMeal,
+    newSavedMeal,
+    openAdd,
+    scaleDraft,
+    ui,
+  } from '../lib/state.svelte';
   import type { Item, MealSlot } from '../lib/types';
 
   const SCALES: Array<[number, string]> = [
@@ -115,6 +124,7 @@
       type="text"
       id="titleIn"
       bind:value={draft.title}
+      oninput={() => (draft.autoTitle = false)}
       placeholder={isMeal ? 'e.g. Pasta with tomato sauce' : 'e.g. Chicken and rice'}
     />
     {#if !isMeal}
@@ -127,7 +137,10 @@
             data-act="setmeal"
             data-meal={key}
             aria-pressed={draft.meal === key}
-            onclick={() => (draft.meal = key as MealSlot)}>{label.replace(/s$/, '')}</button
+            onclick={() => {
+              draft.meal = key as MealSlot;
+              followMeal();
+            }}>{label.replace(/s$/, '')}</button
           >
         {/each}
       </div>
@@ -207,10 +220,21 @@
       {/each}
     </div>
 
-    <div class="item">
-      <div class="fl" style="margin-top:0">Add to this meal</div>
-      <Capture target="append" />
-    </div>
+    {#if ui.addOpen}
+      <div class="addpanel">
+        <div class="addhead">
+          <b>Add food</b><button
+            type="button"
+            class="linkbtn muted"
+            data-act="closeadd"
+            onclick={closeAdd}>Close</button
+          >
+        </div>
+        <Capture target="append" />
+      </div>
+    {:else}
+      <button type="button" class="addfood" data-act="openadd" onclick={openAdd}>+ Add food</button>
+    {/if}
     <div class="total">
       <span>Total</span><b class="num" id="totK">{fmt(totals.kcal)} kcal</b>
     </div>
