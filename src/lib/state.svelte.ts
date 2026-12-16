@@ -764,6 +764,12 @@ export function editEntry(entry: Entry): void {
   });
 }
 
+/** "+ Add to this" on Today: the entry opens for review with Add food open. */
+export function addToEntry(entry: Entry): void {
+  editEntry(entry);
+  openAdd();
+}
+
 export function logEntryAgain(entry: Entry): void {
   ui.draft = newDraft({
     date: today(),

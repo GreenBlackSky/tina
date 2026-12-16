@@ -362,7 +362,17 @@ test('saved meals: log, edit the entry, delete with two taps', async ({ page }) 
   await tap(page, '[data-group="breakfast"] [data-act="delentry"]');
   await expect(page.locator('[data-group]')).toHaveCount(1);
 
+  /* "+ Add to this" adds a food to the same entry */
   await page.locator('.erow summary').tap();
+  await tap(page, '[data-act="addtoentry"]');
+  await expect(page.locator('#searchBox')).toBeVisible();
+  await page.locator('#searchBox').fill('banana');
+  await tap(page, '[data-act="pick"]');
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('.erow')).toHaveCount(1);
+  await page.locator('.erow summary').tap();
+  await expect(page.locator('.erow .items')).toContainText('Banana');
+
   await tap(page, '[data-act="editentry"]');
   await page.locator('#titleIn').fill('Half bowl');
   await tap(page, '[data-act="commit"]');

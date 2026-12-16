@@ -12,6 +12,7 @@
   import { eyeState } from '../lib/eye';
   import { fmt, itemValues, mealsThatFit, r0, sumItems } from '../lib/nutrition';
   import {
+    addToEntry,
     arm,
     data,
     dayTotals,
@@ -237,6 +238,12 @@
         {/each}
       </div>
       <div class="row-actions">
+        <button
+          type="button"
+          class="btn accent"
+          data-act="addtoentry"
+          onclick={() => addToEntry(entry)}>+ Add to this</button
+        >
         <button type="button" class="btn" data-act="editentry" onclick={() => editEntry(entry)}
           >Edit</button
         >
