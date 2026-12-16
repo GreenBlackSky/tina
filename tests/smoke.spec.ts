@@ -454,6 +454,44 @@ test('a saved meal that says what it makes goes into another as one food', async
   await expectNoErrors(errors);
 });
 
+test('editing a meal already logged asks whether to update those days', async ({ page }) => {
+  const errors = await openWith(page, SAMPLE);
+  await tap(page, '[data-tab="meals"]');
+  await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="logmeal"]');
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('.erow')).toHaveCount(1);
+
+  /* a food changed for another: back to editing, then update */
+  await tap(page, '[data-tab="meals"]');
+  await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="editmeal"]');
+  await tap(page, '.item[data-i="0"] [data-act="swap"]');
+  await page.locator('#searchBox').fill('tempeh');
+  await tap(page, '[data-act="pick"]');
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('[data-past]')).toContainText("It's in 1 logged day.");
+  await tap(page, '[data-act="pastback"]');
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await tap(page, '[data-act="commit"]');
+  await tap(page, '[data-act="pastupdate"]');
+  await tap(page, '[data-tab="today"]');
+  await page.locator('.erow summary').tap();
+  await expect(page.locator('.erow .items')).toContainText('Tempeh');
+
+  /* a changed recipe: the day keeps what it had */
+  await tap(page, '[data-tab="meals"]');
+  await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="editmeal"]');
+  await tap(page, '.item[data-i="0"] [data-act="swap"]');
+  await page.locator('#searchBox').fill('seitan');
+  await tap(page, '[data-act="pick"]');
+  await tap(page, '[data-act="commit"]');
+  await tap(page, '[data-act="pastkeep"]');
+  await tap(page, '[data-tab="today"]');
+  await page.locator('.erow summary').tap();
+  await expect(page.locator('.erow .items')).toContainText('Tempeh');
+  await expect(page.locator('.erow .items')).not.toContainText('Seitan');
+  await expectNoErrors(errors);
+});
+
 test('the calculator sets targets', async ({ page }) => {
   const errors = await openFresh(page);
   await tap(page, '[data-tab="settings"]');

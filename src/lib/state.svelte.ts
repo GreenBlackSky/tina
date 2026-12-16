@@ -6,6 +6,7 @@ import { currentEstimator, errorMessage, EstimateError, type Estimator } from '.
 import { labelPrompt, mealPrompt } from './estimate/prompts';
 import { cleanCode, lookupBarcode } from './barcode';
 import { prepareImage } from './image';
+import { updatedDay, updatedMeals, usesOf } from './past';
 import {
   allFoods,
   clampNumber,
@@ -136,6 +137,8 @@ export const ui = $state({
   mealQuery: '',
   /** bumped when the AI settings change, so screens re-check them */
   estimatorVersion: 0,
+  /** saving an edited meal that was already used: what used it, while asking */
+  askPast: null as { days: number; meals: string[] } | null,
 });
 
 let abortController: AbortController | null = null;
@@ -815,6 +818,7 @@ export function logEntryAgain(entry: Entry): void {
 
 export function cancelDraft(): void {
   const back = ui.draft?.returnTo;
+  ui.askPast = null;
   setOutcome(ui.draft?.logIds, { action: 'discarded', mode: ui.draft?.mode });
   abortController?.abort();
   ui.draft = null;
@@ -845,8 +849,39 @@ const titleFrom = (items: Item[]): string =>
     .slice(0, 3)
     .join(', ');
 
-export async function commitDraft(): Promise<void> {
+/** Saving an edited meal: update the days and meals that used it, or keep
+    them as they were. */
+function updatePast(updated: SavedMeal, old?: SavedMeal): void {
+  const changed = updatedMeals(updated, data.meals);
+  for (const meal of changed.values()) {
+    if (meal.id !== updated.id) {
+      void saveMeal({ ...meal, updatedAt: nowISO() });
+    }
+  }
+  const dates = Object.values(data.days)
+    .filter((day) => updatedDay(day.entries ?? [], updated, changed, old))
+    .map((day) => day.date);
+  for (const date of dates) {
+    /* each day read fresh, so nothing logged meanwhile is lost */
+    void queue(async () => {
+      const day = await getDay(date);
+      const entries = updatedDay(day.entries ?? [], updated, changed, old);
+      if (entries) {
+        await putDay(date, entries);
+      }
+    });
+  }
+  const meals = changed.size - 1;
+  const parts = [
+    dates.length ? `${dates.length} day${dates.length === 1 ? '' : 's'}` : '',
+    meals ? `${meals} meal${meals === 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+  toast(parts.length ? `Meal updated, and ${parts.join(' and ')}` : 'Meal updated');
+}
+
+export async function commitDraft(past?: 'update' | 'keep'): Promise<void> {
   const draft = ui.draft;
+  ui.askPast = null;
   if (!draft || !draft.items.length) {
     return;
   }
@@ -884,7 +919,7 @@ export async function commitDraft(): Promise<void> {
     delete rest.portions;
     const makes = r1(clampNumber(draft.makes, 100_000));
     const portions = r0(clampNumber(draft.portions, 1000));
-    void saveMeal({
+    const meal: SavedMeal = {
       ...rest,
       id: draft.mealId || uid(),
       name: title,
@@ -893,9 +928,22 @@ export async function commitDraft(): Promise<void> {
       updatedAt: nowISO(),
       ...(makes ? { makes } : {}),
       ...(portions ? { portions } : {}),
-    });
+    };
+    if (draft.mode === 'editMeal' && !past) {
+      const uses = usesOf(meal.id, Object.values(data.days), data.meals);
+      if (uses.days || uses.meals.length) {
+        ui.askPast = uses;
+        return;
+      }
+    }
+    const old = data.meals.find((other) => other.id === meal.id);
+    void saveMeal(meal);
     finishDraft('meals');
-    toast(draft.mode === 'editMeal' ? 'Meal updated' : 'Meal saved');
+    if (past === 'update') {
+      updatePast(meal, old);
+    } else {
+      toast(draft.mode === 'editMeal' ? 'Meal updated' : 'Meal saved');
+    }
     return;
   }
 

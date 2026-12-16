@@ -58,6 +58,19 @@
     }
   }
 
+  /** "It's in 4 logged days and a saved meal, Burrito." */
+  function usedIn(uses: { days: number; meals: string[] }): string {
+    const parts: string[] = [];
+    if (uses.days) {
+      parts.push(`${uses.days} logged day${uses.days === 1 ? '' : 's'}`);
+    }
+    if (uses.meals.length) {
+      const count = uses.meals.length === 1 ? 'a saved meal' : `${uses.meals.length} saved meals`;
+      parts.push(`${count}, ${uses.meals.join(', ')}`);
+    }
+    return `It's in ${parts.join(' and ')}.`;
+  }
+
   /** "today", or the day's name. */
   function dayWord(date: string): string {
     const nice = niceDate(date);
@@ -161,8 +174,8 @@
     {/if}
     {#if draft.mode === 'editMeal'}
       <div class="hint">
-        Changes apply the next time you log this meal. Days you've already logged keep their
-        numbers.
+        Changes apply the next time you log this meal. If you've used it already, saving asks
+        whether those days should change too.
       </div>
     {/if}
     {#if draft.mode === 'newMeal'}
@@ -332,7 +345,7 @@
           class="btn primary block"
           data-act="commit"
           disabled={!draft.items.length}
-          onclick={commitDraft}>Save to {dayWord(draft.date)}</button
+          onclick={() => commitDraft()}>Save to {dayWord(draft.date)}</button
         >
       </div>
     {:else}
@@ -342,9 +355,35 @@
           class="btn primary block"
           data-act="commit"
           disabled={!draft.items.length}
-          onclick={commitDraft}>{isMeal ? 'Save meal' : 'Save changes'}</button
+          onclick={() => commitDraft()}>{isMeal ? 'Save meal' : 'Save changes'}</button
         >
       </div>
     {/if}
   </section>
+  {#if ui.askPast}
+    <div class="sheetback">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastTitle">
+        <b id="pastTitle">Update what already used {draft.title.trim() || 'this meal'}?</b>
+        <p data-past>{usedIn(ui.askPast)} Grams stay as they were; only the values change.</p>
+        <button
+          type="button"
+          class="opt"
+          data-act="pastupdate"
+          onclick={() => commitDraft('update')}
+          ><b>Update them</b><span>I fixed a mistake: a wrong number, a misread label.</span
+          ></button
+        >
+        <button type="button" class="opt" data-act="pastkeep" onclick={() => commitDraft('keep')}
+          ><b>Keep them as they were</b><span>I changed the recipe. Only new logs use it.</span
+          ></button
+        >
+        <button
+          type="button"
+          class="linkbtn muted back"
+          data-act="pastback"
+          onclick={() => (ui.askPast = null)}>Back to editing</button
+        >
+      </div>
+    </div>
+  {/if}
 {/if}

@@ -1129,6 +1129,58 @@ nav.tabs .fab svg {
   font-weight: 700;
   color: var(--ink);
 }
+/* a question that slides up from the bottom: "Update what already used…?" */
+.sheetback {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: rgb(10 11 12 / 60%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+  padding: 20px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+.sheet > b {
+  font-size: 18px;
+  font-weight: 750;
+}
+.sheet p {
+  margin: 6px 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.sheet .opt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 8px;
+}
+.sheet .opt b {
+  font-size: 15px;
+}
+.sheet .opt span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.sheet .back {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px;
+}
 .fl .opt {
   font-weight: 500;
 }

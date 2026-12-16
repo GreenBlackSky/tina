@@ -85,6 +85,6 @@
   </div>
   <p class="hint">
     Logging a saved meal opens it for review first, so you can change the amounts for that day.
-    Editing a saved meal never changes days you've already logged.
+    Editing a saved meal you've already used asks whether those days should change too.
   </p>
 {/if}

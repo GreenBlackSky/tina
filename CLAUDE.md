@@ -110,8 +110,13 @@ Backups carry `"app": "tina"`.
 - `meals/{id}`, `foods/{id}` (from labels and barcodes; a barcode's food
   has `from: 'off'` and `ref`, the code), `settings/targets` (`{kcal, p,
   c, f, isSet, method, diet, profile}`).
-- Items: `{name, key, grams, per100: {kcal, p, c, f}, src}`. Food table
+- Items: `{name, key, grams, per100: {kcal, p, c, f}, src}`, optionally
+  `unit` and `serving` (how the amount was typed; grams stay the amount)
+  and `mealId` (a saved meal used as one food, src `meal`). Food table
   keys are saved in items — never rename one in `data/foods.ts`.
+- Entries logged from a saved meal keep its `mealId`; saved meals may have
+  `makes` (cooked grams) and `portions`. Editing a meal that was used asks
+  whether to update those days and meals (`lib/past.ts`).
 
 ## Project notes
 
