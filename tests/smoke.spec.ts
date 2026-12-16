@@ -291,6 +291,55 @@ test('a barcode finds a product, which is then kept in my foods', async ({ page 
   await expectNoErrors(errors);
 });
 
+test('change food: an estimate becomes the scanned product, keeping its grams', async ({
+  page,
+}) => {
+  const errors = await openFresh(page);
+  await fakeClaude(page, {
+    title: 'Toast',
+    items: [
+      { name: 'peanut butter', key: null, grams: 32, per100: { kcal: 588, p: 25, c: 20, f: 50 } },
+    ],
+    comment: '',
+  });
+  await page.route('https://world.openfoodfacts.org/api/v2/product/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({
+        status: 1,
+        product: {
+          product_name: 'Crunchy peanut butter',
+          nutriments: {
+            'energy-kcal_100g': 610,
+            proteins_100g: 26,
+            carbohydrates_100g: 12,
+            fat_100g: 50,
+          },
+        },
+      }),
+    }),
+  );
+  await setKey(page);
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-mode="text"]');
+  await page.locator('#textIn').fill('toast with peanut butter');
+  await tap(page, '[data-act="run"]');
+  await expect(page.locator('.badge.est')).toHaveText('estimate');
+
+  await tap(page, '[data-act="swap"]');
+  await tap(page, '[data-act="swapmode"][data-mode="barcode"]');
+  await page.locator('#barcodeIn').fill('5901234123457');
+  await tap(page, '[data-act="lookup"]');
+  await expect(page.locator('.item .nm')).toContainText('Crunchy peanut butter');
+  await expect(page.locator('.item .badge')).toHaveText('barcode');
+  await expect(page.locator('#g0')).toHaveValue('32');
+  await expect(page.locator('#v0')).toContainText('195 kcal');
+  await expect(page.locator('[data-barcode-panel]')).toHaveCount(0);
+  await expectNoErrors(errors);
+});
+
 test('saved meals: log, edit the entry, delete with two taps', async ({ page }) => {
   const errors = await openWith(page, SAMPLE);
   await tap(page, '[data-tab="meals"]');

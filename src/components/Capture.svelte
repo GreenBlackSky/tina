@@ -33,9 +33,29 @@
     barcode: 'Tina is sniffing the barcode…',
   };
 
+  const ACTS: Record<CaptureTarget, string> = { new: 'mode', append: 'addmode', swap: 'swapmode' };
+  const SEARCH_HINTS: Record<CaptureTarget, string> = {
+    new: 'tofu, rice, banana…',
+    append: 'Search foods…',
+    swap: 'Search to replace…',
+  };
+
   const isNew = $derived(target === 'new');
-  const mode = $derived(isNew ? ui.mode : ui.addMode);
+  const isSwap = $derived(target === 'swap');
+  const mode = $derived.by(() => {
+    if (isNew) {
+      return ui.mode;
+    }
+    return isSwap ? ui.swapMode : ui.addMode;
+  });
   const modes = $derived.by((): Array<[CaptureMode, string]> => {
+    if (isSwap) {
+      return [
+        ['search', 'Search'],
+        ['barcode', 'Barcode'],
+        ['label', 'Label'],
+      ];
+    }
     if (isNew) {
       return [
         ['photo', 'Photo'],
@@ -72,6 +92,11 @@
 
   function chooseMode(next: CaptureMode): void {
     ui.error = '';
+    if (isSwap) {
+      /* searchFor keeps which item is being changed */
+      ui.swapMode = next;
+      return;
+    }
     ui.search = '';
     if (isNew) {
       ui.mode = next;
@@ -126,7 +151,7 @@
   {#each modes as [key, label] (key)}
     <button
       type="button"
-      data-act={isNew ? 'mode' : 'addmode'}
+      data-act={ACTS[target]}
       data-mode={key}
       aria-pressed={mode === key}
       onclick={() => chooseMode(key)}>{label}</button
@@ -240,7 +265,7 @@
     >
   </div>
 {:else if mode === 'search'}
-  <FoodSearch placeholder={isNew ? 'tofu, rice, banana…' : 'Search foods…'} />
+  <FoodSearch placeholder={SEARCH_HINTS[target]} />
   <div class="hint">
     {foodList().length} foods{data.foods.length ? `, ${data.foods.length} of them yours` : ''}.
     Values per 100 g.

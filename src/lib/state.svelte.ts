@@ -38,8 +38,9 @@ import { toast } from './ui/toast.svelte';
 
 export type View = 'today' | 'meals' | 'add' | 'week' | 'settings';
 export type CaptureMode = 'photo' | 'label' | 'text' | 'search' | 'barcode' | 'meal';
-/** Which capture widget a request belongs to: the Add screen, or "add to this meal". */
-export type CaptureTarget = 'new' | 'append';
+/** Which capture widget a request belongs to: the Add screen, "+ Add food",
+    or "Change food" on one item. */
+export type CaptureTarget = 'new' | 'append' | 'swap';
 
 /** A meal being reviewed before it is saved — logged, edited or built. */
 export interface Draft {
@@ -102,6 +103,8 @@ export const ui = $state({
   /** the review screen's "+ Add food" panel, and its mode */
   addOpen: false,
   addMode: null as CaptureMode | null,
+  /** "Change food": how the replacement is found */
+  swapMode: 'search' as CaptureMode,
   file: null as Blob | null,
   fileUrl: null as string | null,
   fileNote: '',
@@ -361,6 +364,18 @@ function addToDraft(items: Item[]): void {
   closeAdd();
 }
 
+/** "Change food": the item being changed becomes this food, keeping its grams. */
+function replaceSwapped(item: Item): void {
+  const purpose = ui.searchFor;
+  if (ui.draft && purpose?.type === 'swap' && ui.draft.items[purpose.index]) {
+    const old = ui.draft.items[purpose.index];
+    ui.draft.items[purpose.index] = { ...item, grams: old.grams };
+  }
+  ui.searchFor = null;
+  ui.search = '';
+  ui.swapMode = 'search';
+}
+
 /** With two foods or more, a name that was filled in for you becomes the
     meal's: "Breakfast". */
 export function followMeal(): void {
@@ -417,7 +432,7 @@ async function readLabel(target: CaptureTarget, signal: AbortSignal): Promise<It
   }
   if (!data.foods.some((food) => food.name === name)) {
     void saveFood({ id: uid(), name, per100, createdAt: nowISO() });
-    toast(`Added “${name}” and saved it to My foods`);
+    toast(`${target === 'swap' ? 'Changed to' : 'Added'} “${name}” and saved it to My foods`);
   }
   return [item];
 }
@@ -542,7 +557,9 @@ export async function runEstimate(
       ui.draft.logIds = [...(ui.draft.logIds ?? []), logId];
     }
     if (added) {
-      if (added.length && ui.draft) {
+      if (added.length && ui.draft && target === 'swap') {
+        replaceSwapped(added[0]);
+      } else if (added.length && ui.draft) {
         addToDraft(added);
         toast(`Added ${added.length} item${added.length > 1 ? 's' : ''}`);
       }
@@ -570,13 +587,18 @@ function useBarcodeItem(item: Item, target: CaptureTarget, labelFood?: Draft['la
     });
     return;
   }
+  const verb = target === 'swap' ? 'Changed to' : 'Added';
   if (labelFood) {
     void saveFood({ id: uid(), createdAt: nowISO(), ...labelFood });
-    toast(`Added “${item.name}” and saved it to My foods`);
+    toast(`${verb} “${item.name}” and saved it to My foods`);
   } else {
-    toast(`Added ${item.name}`);
+    toast(`${verb} ${item.name}`);
   }
-  addToDraft([item]);
+  if (target === 'swap') {
+    replaceSwapped(item);
+  } else {
+    addToDraft([item]);
+  }
 }
 
 /** A barcode, scanned or typed: a product already in My foods is used at
@@ -650,8 +672,7 @@ export function pickFood(key: string): void {
   };
   const purpose = ui.searchFor ?? { type: 'new' as const };
   if (purpose.type === 'swap' && ui.draft) {
-    const old = ui.draft.items[purpose.index];
-    ui.draft.items[purpose.index] = { ...item, grams: old.grams };
+    replaceSwapped(item);
   } else if (purpose.type === 'add' && ui.draft) {
     addToDraft([item]);
   } else {

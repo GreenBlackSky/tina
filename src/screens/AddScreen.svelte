@@ -6,7 +6,6 @@
 -->
 <script lang="ts">
   import Capture from '../components/Capture.svelte';
-  import FoodSearch from '../components/FoodSearch.svelte';
   import MacroLine from '../components/MacroLine.svelte';
   import { MEALS, niceDate, today } from '../lib/dates';
   import { fmt, itemValues, r0, r1, sumItems } from '../lib/nutrition';
@@ -64,7 +63,12 @@
 
   function toggleSwap(index: number): void {
     const swapping = ui.searchFor?.type === 'swap' && ui.searchFor.index === index;
+    if (!swapping) {
+      closeAdd();
+    }
     ui.searchFor = swapping ? null : { type: 'swap', index };
+    ui.swapMode = 'search';
+    ui.error = '';
     const item = draft!.items[index];
     ui.search = swapping ? '' : (item.guess || item.name).split(',')[0];
   }
@@ -214,7 +218,7 @@
             >Change food</button
           >
           {#if ui.searchFor?.type === 'swap' && ui.searchFor.index === index}
-            <div style="margin-top:6px"><FoodSearch placeholder="Search to replace…" /></div>
+            <div class="addpanel" style="margin-top:6px"><Capture target="swap" /></div>
           {/if}
         </div>
       {/each}

@@ -36,8 +36,9 @@ export interface LogRecord {
   /** e.g. "Claude (claude-sonnet-5-5)" */
   ai: string;
   kind: 'photo' | 'label' | 'text';
-  /** "new": opened a review; "append": added to one already open */
-  target: 'new' | 'append';
+  /** "new": opened a review; "append": added to one already open; "swap":
+      replaced one of its foods ("Change food") */
+  target: 'new' | 'append' | 'swap';
   text?: string;
   notes?: string;
   vegetarian: boolean;
