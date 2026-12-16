@@ -39,6 +39,22 @@ export async function thumbnail(blob: Blob, side = 320): Promise<string> {
   }
 }
 
+/** The camera's current frame as a JPEG, at most MAX_SIDE on its long side
+    (null if there is no frame yet). */
+export async function frameToJpeg(video: HTMLVideoElement): Promise<Blob | null> {
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+  if (!width || !height) {
+    return null;
+  }
+  const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
+}
+
 export async function prepareImage(file: File): Promise<PreparedImage> {
   let url: string | undefined;
   try {

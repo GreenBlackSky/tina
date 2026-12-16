@@ -300,6 +300,13 @@ export async function takeFile(file: File): Promise<void> {
   ui.error = '';
   ui.fileNote = 'Preparing photo…';
   const { blob, note } = await prepareImage(file);
+  takePhoto(blob, note);
+}
+
+/** A photo ready to send: from the gallery (above) or Tina's own camera. */
+export function takePhoto(blob: Blob, note = ''): void {
+  clearFile();
+  ui.error = '';
   ui.file = blob;
   ui.fileUrl = URL.createObjectURL(blob);
   ui.fileNote = note;

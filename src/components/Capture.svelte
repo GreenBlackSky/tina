@@ -11,6 +11,7 @@
     runEstimate,
     stopEstimate,
     takeFile,
+    takePhoto,
     clearFile,
     data,
     ui,
@@ -21,6 +22,7 @@
   import BarcodeScan from './BarcodeScan.svelte';
   import FoodSearch from './FoodSearch.svelte';
   import MealPick from './MealPick.svelte';
+  import PhotoCamera from './PhotoCamera.svelte';
 
   const { target }: { target: CaptureTarget } = $props();
 
@@ -96,8 +98,22 @@
   function onFile(event: Event): void {
     const file = (event.currentTarget as HTMLInputElement).files?.[0];
     if (file) {
+      cameraOn = false;
       void takeFile(file);
     }
+  }
+
+  /* Tina's own camera where the browser allows it (https, or localhost);
+     otherwise, or if it can't be opened, the phone's camera app. */
+  const liveCamera = window.isSecureContext && Boolean(navigator.mediaDevices?.getUserMedia);
+  let cameraOn = $state(false);
+  let cameraFailed = $state(false);
+
+  function cameraFailedToOpen(): void {
+    cameraOn = false;
+    cameraFailed = true;
+    ui.fileNote =
+      'Tina couldn’t open the camera (is it allowed in the site settings?). Use the buttons below instead.';
   }
 </script>
 
@@ -121,30 +137,55 @@
 {#if mode === 'photo' || mode === 'label'}
   {@const isLabel = mode === 'label'}
   {#if blocked}<div class="banner">{blocked}</div>{/if}
-  <div class="drop">
-    {#if ui.fileUrl}
-      <img src={ui.fileUrl} alt="What you picked" />
+  {#if cameraOn}
+    <PhotoCamera
+      onshot={(photo) => {
+        cameraOn = false;
+        takePhoto(photo);
+      }}
+      onclose={() => (cameraOn = false)}
+      onfail={cameraFailedToOpen}
+    />
+  {:else}
+    <div class="drop">
+      {#if ui.fileUrl}
+        <img src={ui.fileUrl} alt="What you picked" />
+      {:else}
+        <span class="cam" aria-hidden="true"></span>
+        <b>{isLabel ? 'Photograph the nutrition label' : 'Photograph your plate'}</b>
+        <small
+          >{isLabel
+            ? 'Whole table in frame, straight on'
+            : 'From above, with a fork or your hand for scale'}</small
+        >
+      {/if}
+    </div>
+  {/if}
+  <div class="pickrow">
+    {#if liveCamera && !cameraFailed}
+      {#if !cameraOn}
+        <button
+          type="button"
+          class="btn"
+          data-act="opencam"
+          onclick={() => {
+            ui.fileNote = '';
+            cameraOn = true;
+          }}>Take photo</button
+        >
+      {/if}
     {:else}
-      <span class="cam" aria-hidden="true"></span>
-      <b>{isLabel ? 'Photograph the nutrition label' : 'Photograph your plate'}</b>
-      <small
-        >{isLabel
-          ? 'Whole table in frame, straight on'
-          : 'From above, with a fork or your hand for scale'}</small
+      <label class="btn" for="camIn"
+        >Take photo<input
+          class="vh"
+          type="file"
+          id="camIn"
+          accept="image/*"
+          capture="environment"
+          onchange={onFile}
+        /></label
       >
     {/if}
-  </div>
-  <div class="pickrow">
-    <label class="btn" for="camIn"
-      >Take photo<input
-        class="vh"
-        type="file"
-        id="camIn"
-        accept="image/*"
-        capture="environment"
-        onchange={onFile}
-      /></label
-    >
     <label class="btn" for="galIn"
       >From gallery<input
         class="vh"
