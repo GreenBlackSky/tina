@@ -57,7 +57,7 @@ export interface Draft {
   saveMeal: boolean;
   mealName: string;
   /** a food read from a label or found by barcode, offered for "My foods" */
-  labelFood?: { name: string; per100: Per100; from?: 'off'; ref?: string };
+  labelFood?: { name: string; per100: Per100; from?: 'off'; ref?: string; serving?: number };
   saveFood?: boolean;
   /** editMeal: which saved meal */
   mealId?: string;
@@ -413,25 +413,36 @@ async function readLabel(target: CaptureTarget, signal: AbortSignal): Promise<It
     return null;
   }
   const name = String(result?.name || 'Packaged food').slice(0, MAX_NAME);
-  const grams =
-    clampNumber(result?.gramsEaten, MAX_GRAMS) ||
-    clampNumber(result?.servingGrams, MAX_GRAMS) ||
-    100;
-  const item: Item = { name, key: null, grams: r0(grams), per100, src: 'label' };
+  const serving = r1(clampNumber(result?.servingGrams, MAX_GRAMS));
+  const grams = clampNumber(result?.gramsEaten, MAX_GRAMS) || serving || 100;
+  const item: Item = {
+    name,
+    key: null,
+    grams: r0(grams),
+    per100,
+    src: 'label',
+    ...(serving ? { serving } : {}),
+  };
   if (target === 'new') {
     ui.draft = newDraft({
       title: name,
       source: 'label',
       comment: String(result?.comment || ''),
       items: [item],
-      labelFood: { name, per100 },
+      labelFood: { name, per100, ...(serving ? { serving } : {}) },
       saveFood: true,
       autoTitle: true,
     });
     return [];
   }
   if (!data.foods.some((food) => food.name === name)) {
-    void saveFood({ id: uid(), name, per100, createdAt: nowISO() });
+    void saveFood({
+      id: uid(),
+      name,
+      per100,
+      createdAt: nowISO(),
+      ...(serving ? { serving } : {}),
+    });
     toast(`${target === 'swap' ? 'Changed to' : 'Added'} “${name}” and saved it to My foods`);
   }
   return [item];
@@ -619,7 +630,7 @@ export async function findBarcode(text: string, target: CaptureTarget): Promise<
     const item: Item = {
       name: mine.name,
       key: CUSTOM_PREFIX + mine.id,
-      grams: 100,
+      grams: mine.serving || 100,
       per100: { ...mine.per100 },
       src: 'custom',
     };
@@ -637,14 +648,22 @@ export async function findBarcode(text: string, target: CaptureTarget): Promise<
       ui.error = `Found “${found.name}”, but Open Food Facts has no nutrition values for it. Take a Label photo instead.`;
     } else {
       const name = found.name.slice(0, MAX_NAME);
+      const serving = r1(clampNumber(found.servingGrams, MAX_GRAMS));
       const item: Item = {
         name,
         key: null,
-        grams: r0(clampNumber(found.servingGrams, MAX_GRAMS) || 100),
+        grams: r0(serving || 100),
         per100: found.per100,
         src: 'barcode',
+        ...(serving ? { serving } : {}),
       };
-      useBarcodeItem(item, target, { name, per100: { ...found.per100 }, from: 'off', ref: code });
+      useBarcodeItem(item, target, {
+        name,
+        per100: { ...found.per100 },
+        from: 'off',
+        ref: code,
+        ...(serving ? { serving } : {}),
+      });
     }
   } catch (e) {
     if (!abortController?.signal.aborted) {
@@ -826,6 +845,8 @@ export async function commitDraft(): Promise<void> {
       grams: r1(Number(item.grams)),
       per100: item.per100,
       src: item.src,
+      ...(item.unit && item.unit !== 'g' ? { unit: item.unit } : {}),
+      ...(item.serving ? { serving: item.serving } : {}),
     }));
   if (!items.length) {
     toast('Set a weight for at least one item.');
@@ -903,13 +924,14 @@ export async function commitDraft(): Promise<void> {
     });
   }
   if (draft.labelFood && draft.saveFood) {
-    const { from, ref } = draft.labelFood;
+    const { from, ref, serving } = draft.labelFood;
     void saveFood({
       id: uid(),
       name: draft.labelFood.name,
       per100: { ...draft.labelFood.per100 },
       createdAt: nowISO(),
       ...(from && ref ? { from, ref } : {}),
+      ...(serving ? { serving } : {}),
     });
   }
   closeAdd();

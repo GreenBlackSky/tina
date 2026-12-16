@@ -1,4 +1,5 @@
 import { FOODS, MEAT } from '../data/foods';
+import { UNITS, type Unit } from '../data/units';
 import type { CustomFood, Item, Per100, SavedMeal } from './types';
 
 /* Food numbers: the built-in table, your own foods, and adding things up. */
@@ -62,6 +63,25 @@ export function searchFoods(query: string, foods: Food[]): Food[] {
   return foods
     .filter((food) => words.every((word) => food.name.toLowerCase().includes(word)))
     .slice(0, MAX_RESULTS);
+}
+
+/** The ways an item's amount can be typed: grams first, then the table's
+    spoons, slices or pieces, then a serving from its label or barcode. */
+export function unitsFor(item: Item, custom: CustomFood[]): Unit[] {
+  const units: Unit[] = [['g', 1], ...(item.key ? (UNITS[item.key] ?? []) : [])];
+  const own = item.key?.startsWith(CUSTOM_PREFIX)
+    ? custom.find((food) => CUSTOM_PREFIX + food.id === item.key)?.serving
+    : undefined;
+  const serving = item.serving || own;
+  if (serving && serving > 0) {
+    units.push(['serving', serving]);
+  }
+  return units;
+}
+
+/** The unit an item's amount is shown in, and its grams. */
+export function unitOf(item: Item, custom: CustomFood[]): Unit {
+  return unitsFor(item, custom).find(([name]) => name === item.unit) ?? ['g', 1];
 }
 
 export function itemValues(item: Pick<Item, 'grams' | 'per100'>): Per100 {

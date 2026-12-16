@@ -8,11 +8,12 @@
   import Capture from '../components/Capture.svelte';
   import MacroLine from '../components/MacroLine.svelte';
   import { MEALS, niceDate, today } from '../lib/dates';
-  import { fmt, itemValues, r0, r1, sumItems } from '../lib/nutrition';
+  import { fmt, itemValues, r0, r1, sumItems, unitOf, unitsFor } from '../lib/nutrition';
   import {
     cancelDraft,
     closeAdd,
     commitDraft,
+    data,
     followMeal,
     newSavedMeal,
     openAdd,
@@ -176,6 +177,8 @@
       {#each draft.items as item, index (index)}
         {@const values = itemValues(item)}
         {@const itemBadge = badge(item)}
+        {@const units = unitsFor(item, data.foods)}
+        {@const unit = unitOf(item, data.foods)}
         <div class="item" data-i={index}>
           <div class="top">
             <span class="nm"
@@ -191,22 +194,34 @@
             >
           </div>
           <div class="ctl">
-            <span class="gram"
+            <span class="gram" class:hasunit={units.length > 1}
               ><input
                 type="number"
                 inputmode="decimal"
                 min="0"
-                step="1"
+                step="any"
                 id="g{index}"
                 data-grams={index}
-                value={r1(item.grams)}
+                value={r1(item.grams / unit[1])}
                 oninput={(event) =>
-                  (item.grams = Number((event.currentTarget as HTMLInputElement).value) || 0)}
-                aria-label="Grams of {item.name}"
-              /></span
+                  (item.grams =
+                    (Number((event.currentTarget as HTMLInputElement).value) || 0) * unit[1])}
+                aria-label="Amount of {item.name}, in {unit[0]}"
+              />{#if units.length > 1}<select
+                  class="unitsel"
+                  data-unit={index}
+                  aria-label="Unit for {item.name}"
+                  value={unit[0]}
+                  onchange={(event) => {
+                    const name = (event.currentTarget as HTMLSelectElement).value;
+                    item.unit = name === 'g' ? undefined : name;
+                  }}
+                  >{#each units as [name] (name)}<option value={name}>{name}</option>{/each}</select
+                >{/if}</span
             >
             <span class="vals num" id="v{index}"
-              ><b>{fmt(values.kcal)} kcal</b> · P {r0(values.p)} · C {r0(values.c)} · F {r0(
+              ><b>{fmt(values.kcal)} kcal</b>{#if unit[1] !== 1}
+                · {r0(item.grams)} g{/if} · P {r0(values.p)} · C {r0(values.c)} · F {r0(
                 values.f,
               )}</span
             >

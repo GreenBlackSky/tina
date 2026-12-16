@@ -22,6 +22,11 @@ export interface Item {
   src?: ItemSource;
   /** what Claude called it, when it was matched to a different table name */
   guess?: string;
+  /** the unit the amount was typed in ('tbsp', 'slice', 'serving'…); the
+      amount itself is always `grams` */
+  unit?: string;
+  /** grams in one serving, from a barcode or a label */
+  serving?: number;
 }
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -69,6 +74,8 @@ export interface CustomFood {
   from?: 'off';
   /** the product's barcode, so it is never saved twice */
   ref?: string;
+  /** grams in one serving, from the label or Open Food Facts */
+  serving?: number;
 }
 
 export type Sex = 'male' | 'female';

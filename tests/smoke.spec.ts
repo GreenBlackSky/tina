@@ -49,6 +49,24 @@ test('log a food from search', async ({ page }) => {
   await expectNoErrors(errors);
 });
 
+test('amounts in spoons: typed as tablespoons, saved as grams', async ({ page }) => {
+  const errors = await openFresh(page);
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-mode="search"]');
+  await page.locator('#searchBox').fill('peanut butter');
+  await tap(page, '[data-act="pick"]');
+  await page.locator('[data-unit="0"]').selectOption('tbsp');
+  await expect(page.locator('#g0')).toHaveValue('6.3');
+  await page.locator('#g0').fill('2');
+  await expect(page.locator('#v0')).toContainText('· 32 g');
+  await tap(page, '[data-act="commit"]');
+  const days = Object.values((await saved(page)).days) as Array<{
+    entries: Array<{ items: Array<{ grams: number; unit?: string }> }>;
+  }>;
+  expect(days[0].entries[0].items[0]).toMatchObject({ grams: 32, unit: 'tbsp' });
+  await expectNoErrors(errors);
+});
+
 test('signed out with no key, estimates explain how to turn them on', async ({ page }) => {
   const errors = await openFresh(page);
   await tap(page, '[data-tab="add"]');

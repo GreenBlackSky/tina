@@ -650,6 +650,31 @@ textarea {
   color: var(--muted);
   font-size: 13px;
 }
+/* an amount in spoons, slices or servings: the number, then the unit */
+.gram.hasunit {
+  display: flex;
+}
+.gram.hasunit::after {
+  content: none;
+}
+.gram.hasunit input {
+  min-width: 0;
+  padding-right: 8px;
+  border-radius: 10px 0 0 10px;
+}
+.unitsel {
+  width: auto;
+  flex: none;
+  max-width: 96px;
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+  padding: 10px 6px;
+  background: var(--sunk);
+  font-size: 13.5px;
+}
+.item .ctl:has(.hasunit) {
+  grid-template-columns: 170px 1fr;
+}
 .item .vals {
   font-size: 13px;
   color: var(--muted);
