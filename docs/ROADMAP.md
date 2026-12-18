@@ -2,8 +2,8 @@
 
 Built so far: Google sign-in (the Account card, `db/auth.ts`), Firebase
 Hosting (site `tina-gbs`; pushing a version tag deploys it, see
-`.github/workflows/release.yml`), Firebase sync, Gemini and the AI log
-(below).
+`.github/workflows/release.yml`), Firebase sync, Gemini, the AI log,
+barcodes and the easier logging (below).
 
 ## Firebase sync (built)
 
@@ -37,10 +37,11 @@ Known limits:
   offline edits on both.
 - Tests can't reach Firebase: the merge is tested as plain functions, the
   sync itself by hand (PC and phone).
-- The sibling apps still need the shared `db/firebase.ts`, `db/merge.ts`
-  and `db/backup.ts` copied over, plus their own `index.ts` switching.
+- Holly has the same sync. Pike and Crusader still need the shared
+  `db/auth.ts`, `db/firebase.ts`, `db/merge.ts` and `db/backup.ts` copied
+  over, plus their own `index.ts` switching.
 
-## Gemini (built, not yet tried with real photos)
+## Gemini (built and working)
 
 Gemini through **Firebase AI Logic** (the Gemini Developer API backend) for
 the photo, label and text estimates: no key in the app, on the project's
@@ -59,20 +60,17 @@ own quota (the free Spark tier).
   (default), `gemini-3.8-flash`, `gemini-3.5-flash-lite`.
 - Notes: the free tier has daily limits, and on it Google may use what is
   sent to improve its products (the card says so).
-
-Still to do:
-
-- Turn on AI Logic in the Firebase console (AI Logic → Get started →
-  Gemini Developer API). Until then Gemini answers "isn't turned on".
-- **App Check** is enforced for AI Logic. The app starts it with Gemini
-  (reCAPTCHA v3 or Enterprise; provider and site key are `appCheck` in
-  `firebase-config.ts`). Off the hosted address it uses a debug token,
-  printed in the console once, which has to be registered in the Firebase
-  console (App Check → Apps → Manage debug tokens).
-- Try it with real photos, side by side with Claude's estimates; the
-  prompts were written for Claude and may need tuning.
+- AI Logic is turned on in the Firebase console, and **App Check** is enforced
+  for it. The app starts App Check with Gemini (reCAPTCHA v3 or Enterprise;
+  provider and site key are `appCheck` in `firebase-config.ts`). Off the
+  hosted address it uses a debug token, printed in the console once, which
+  has to be registered in the Firebase console (App Check → Apps → Manage
+  debug tokens).
 - Tests: signed out only (the tests can't sign in), so the Gemini request
   itself is checked by hand.
+
+Later, optional: compare its estimates with Claude's on the same photos (the
+AI log below helps); the prompts were written for Claude and may need tuning.
 
 ## An AI log, to see how good the estimates are (built)
 
@@ -167,63 +165,39 @@ optional fields barcodes already use, `from: 'usda' | 'off'` and `ref`
 the same food is never saved twice. Old backups keep importing. Tests fake
 both services with `page.route`, like Claude.
 
-## Logging, agreed (2026-12-16; mockup first, then built one by one)
+## Easier logging (built, 0.4.0)
 
-From walking through real meals: a breakfast of cottage cheese, peanut
-butter and jam, scanned one barcode at a time; a chili cooked once and used
-in burritos.
+Agreed from a mockup on 2026-12-16, after walking through real meals: a
+breakfast of cottage cheese, peanut butter and jam, scanned one barcode at a
+time; a chili cooked once and used in burritos.
 
-- **A "+ Add food" button in the review.** Adding several products to one
-  meal already works ("Add to this meal" under the items), but it reads as a
-  heading over six tabs and is easy to miss. It becomes a clear button that
-  opens the same tabs (Photo, Label, Text, Search, Barcode, Saved). While
-  the name is still the first product's (the user hasn't typed one), it
-  follows the meal: "Breakfast" once there are two or more foods. "Also
-  save as a new meal" stays where it is.
-- **Change food by barcode or label.** "Change food" offers Search only.
-  It also gets Barcode and Label, so an AI guess ("peanut butter",
-  estimate) can be replaced by the exact product; the grams stay.
-- **"+ Add to this" on a logged entry** on Today, next to Edit: opens the
-  entry's review with the add tabs open, for the coffee forgotten at
-  breakfast.
-- **Today grouped by meal.** Breakfast, Lunch, Dinner, Snacks, each with its
-  total and its entries underneath (empty slots not shown); three breakfast
-  entries read as one breakfast.
-- **Amounts in spoons, slices and servings.** Next to the grams, a unit
-  where one is known: a barcode product's serving, a label's serving,
-  tbsp / tsp / slice / piece for table foods that have one. Saved as grams,
-  as now (the unit is only how they were typed).
-- **Recent foods.** With the Search box empty, the foods logged lately
-  (most recent first, from the last few weeks of days), so the usual ones
-  are one tap.
-- **Nested meals.** A saved meal can say how much it makes: "Makes 1,800 g"
-  (the cooked weight of the pot) or "Makes 6 portions". Added to another
-  meal (in a log or in a saved meal, the add tabs are all six there:
-  Photo, Label, Text, Search, Barcode, Saved — today Saved is hidden while
-  building a saved meal, although its hint promises it; every saved meal
-  is offered but the one being edited and those that contain it), it
-  becomes one item, "Chili · 250 g" with a "meal" badge, its per-100 g
-  values worked out from the whole pot. A meal without "Makes" is added as
-  now, all its foods. Saved format: an ordinary item plus an optional link
-  to the meal (`mealId`); old backups keep importing. A meal can't contain
-  itself, directly or through another.
-- **Editing a meal or food asks about the past.** Saving changes to a saved
-  meal asks whether to update what already used it — the days it was
-  logged on and the saved meals it is part of — or keep them as they were.
-  A wrong number (a typo in a macro, the label misread) should be fixed
-  everywhere; a changed recipe should leave past days alone. The question
-  names how many days and meals it would change, and only appears when
-  there are some. Updating keeps each use's grams and changes the values.
-  Needs the link: logged items and entries get the optional `mealId` (and
-  `foodId` for My foods) from now on; older logs can't be traced back and
-  stay as they are. The same question when My foods can be edited.
-- **The living eye.** Today's eye blinks (unhurried, about 0.35 s a blink,
-  every 4–10 s at random, now and then twice; slower and heavy when drowsy; none asleep, where the "z z" drifts)
-  and looks around: glances down at the number and the macro bars now and
-  then, looks toward a tap, follows the page down as it scrolls, and looks
-  at a newly saved meal with a pleased blink. The six states stay; the
-  movement is on top. Off with the system's "reduce motion". Replaces "no
-  animation" in the look's rules.
+- **"+ Add food" in the review**: a clear button that opens the add tabs.
+  While the name is still the first product's (the user hasn't typed one),
+  it follows the meal: "Breakfast" once there are two or more foods.
+- **Change food by barcode or label**, not only Search, so an AI guess can be
+  replaced by the exact product; the grams stay.
+- **"+ Add to this" on a logged entry** on Today: opens the entry's review
+  with the add tabs open, for the coffee forgotten at breakfast.
+- **Today grouped by meal**: Breakfast, Lunch, Dinner, Snacks, each with its
+  total and its entries underneath; empty slots are not shown.
+- **Amounts in spoons, slices, pieces and servings** next to the grams, where
+  a unit is known. Grams stay the amount; the unit is how they were typed.
+- **Recent foods**: with the Search box empty, the foods logged lately.
+- **Nested meals**: a saved meal can say how much it makes (cooked grams or
+  portions). Added to another meal it becomes one item with a "meal" badge,
+  its per-100 g values worked out from the whole pot, linked by the optional
+  `mealId`. A meal without "Makes" is added as all its foods. A meal can't
+  contain itself, directly or through another.
+- **Editing a used meal asks about the past**: whether to update the days and
+  saved meals that used it, or keep them as they were (`lib/past.ts`). Logs
+  from before the `mealId` link can't be traced back and stay as they are.
+- **The living eye**: it blinks, looks around, follows taps and scrolling,
+  and looks at a newly saved meal with a pleased blink. The six states stay.
+  Off with the system's "reduce motion".
+
+Still to do: the same question about the past for My foods, once they can be
+edited (today they can only be deleted). It needs a `foodId` link on logged
+items, like `mealId`.
 
 ## Changed during the port
 

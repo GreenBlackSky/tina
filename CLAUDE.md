@@ -8,8 +8,9 @@ renamed and restyled (see docs/ROADMAP.md).
 The look ("Night eyes"): a cat theme, always dark. Night background,
 grey-fur cards, one yellow accent (`--accent`, the eyes), near-black
 pupils; the Outfit font, a thin spaced "T I N A" wordmark. Today's top is
-Tina's eye (`components/Eye.svelte`, states in `lib/eye.ts`): six fixed
-drawings, no animation — the pupil narrows as the day fills, a little over
+Tina's eye (`components/Eye.svelte`, states in `lib/eye.ts`): six
+drawings that blink and look around (still under the system's "reduce
+motion") — the pupil narrows as the day fills, a little over
 the eyelid droops, well over she's asleep. Over target is grey (`--over`)
 with the word "over", never an alarm colour; `--warn` is only for errors
 and Delete. Macro colours: protein violet, carbs coral, fat teal. Cat lines
