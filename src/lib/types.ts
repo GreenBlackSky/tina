@@ -66,8 +66,9 @@ export interface SavedMeal {
   note?: string;
   recipeId?: string;
   tags?: string[];
-  /** what it makes: the cooked weight in grams, and/or how many portions.
-      Either one lets other meals use it as one food, by the gram. */
+  /** what it makes: the total weight in grams (cooking changes it; unset, it
+      is the sum of the items' grams), and/or how many portions. Other meals
+      use it as one food, by the gram or the portion. */
   makes?: number;
   portions?: number;
 }

@@ -8,7 +8,16 @@
   import Capture from '../components/Capture.svelte';
   import MacroLine from '../components/MacroLine.svelte';
   import { MEALS, niceDate, today } from '../lib/dates';
-  import { fmt, itemValues, r0, r1, sumItems, unitOf, unitsFor } from '../lib/nutrition';
+  import {
+    fmt,
+    itemValues,
+    mealWeight,
+    r0,
+    r1,
+    sumItems,
+    unitOf,
+    unitsFor,
+  } from '../lib/nutrition';
   import {
     cancelDraft,
     closeAdd,
@@ -38,6 +47,13 @@
   const draft = $derived(ui.draft);
   const totals = $derived(sumItems(draft?.items));
   const isMeal = $derived(draft?.mode === 'editMeal' || draft?.mode === 'newMeal');
+  /** what the foods weigh together: the total weight when none is typed */
+  const foodsWeight = $derived(mealWeight({ items: draft?.items ?? [] }));
+
+  function enterWeight(): void {
+    ui.askWeight = null;
+    document.getElementById('makesIn')?.focus();
+  }
 
   function badge(item: Item): { text: string; className: string } | null {
     switch (item.src) {
@@ -186,14 +202,14 @@
     {#if isMeal}
       <div class="grid2" style="margin-top:2px">
         <div>
-          <label class="fl" for="makesIn">Cooked weight <span class="opt">(optional)</span></label>
+          <label class="fl" for="makesIn">Total weight <span class="opt">(optional)</span></label>
           <span class="gram"
             ><input
               type="number"
               inputmode="decimal"
               min="0"
               id="makesIn"
-              placeholder="e.g. 1800"
+              placeholder={foodsWeight ? String(r0(foodsWeight)) : 'e.g. 1800'}
               bind:value={draft.makes}
             /></span
           >
@@ -211,8 +227,9 @@
         </div>
       </div>
       <div class="hint">
-        Fill one in to use this meal inside others as one food, by the gram or by the portion: weigh
-        the pot when it's done.
+        For using this meal inside others, by the gram or by the portion. Left empty, the total
+        weight is the sum of the foods. Cooking changes it, so weigh the pot for things like rice or
+        stew.
       </div>
     {/if}
     {#if draft.comment}<div class="comment">{draft.comment}</div>{/if}
@@ -360,6 +377,29 @@
       </div>
     {/if}
   </section>
+  {#if ui.askWeight !== null}
+    <div class="sheetback">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="weightTitle">
+        <b id="weightTitle">Save without a total weight?</b>
+        <p data-weight>
+          It will count as {fmt(ui.askWeight)} g, the sum of its foods. Cooking changes the weight, and
+          then the calories per gram would be off.
+        </p>
+        <button
+          type="button"
+          class="opt"
+          data-act="weightsum"
+          onclick={() => commitDraft(undefined, true)}
+          ><b>Use {fmt(ui.askWeight)} g</b><span
+            >Nothing changed weight: a salad, a sandwich, foods weighed cooked.</span
+          ></button
+        >
+        <button type="button" class="opt" data-act="weightenter" onclick={enterWeight}
+          ><b>Enter the weight</b><span>It was cooked: rice, a stew, something baked.</span></button
+        >
+      </div>
+    </div>
+  {/if}
   {#if ui.askPast}
     <div class="sheetback">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pastTitle">

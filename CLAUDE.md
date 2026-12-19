@@ -116,7 +116,7 @@ Backups carry `"app": "tina"`.
   and `mealId` (a saved meal used as one food, src `meal`). Food table
   keys are saved in items — never rename one in `data/foods.ts`.
 - Entries logged from a saved meal keep its `mealId`; saved meals may have
-  `makes` (cooked grams) and `portions`. Editing a meal that was used asks
+  `makes` (total grams; unset, the sum of the items) and `portions`. Editing a meal that was used asks
   whether to update those days and meals (`lib/past.ts`).
 
 ## Project notes

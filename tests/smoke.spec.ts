@@ -413,7 +413,52 @@ test('saved meals: log, edit the entry, delete with two taps', async ({ page }) 
   await expectNoErrors(errors);
 });
 
-test('a saved meal that says what it makes goes into another as one food', async ({ page }) => {
+test('a meal without a total weight counts as the sum of its foods, after asking', async ({
+  page,
+}) => {
+  const errors = await openFresh(page);
+  await tap(page, '[data-tab="meals"]');
+  await tap(page, '[data-act="newmeal"]');
+  await page.locator('#titleIn').fill('Salad');
+  for (const food of ['tomato', 'cucumber']) {
+    await tap(page, '[data-act="openadd"]');
+    await tap(page, '[data-act="addmode"][data-mode="search"]');
+    await page.locator('#searchBox').fill(food);
+    await page.locator('[data-act="pick"]').first().tap();
+  }
+  await expect(page.locator('#makesIn')).toHaveAttribute('placeholder', '200');
+  const total = Number((await page.locator('#totK').textContent())?.replace(/\D/g, ''));
+
+  /* the warning: back to the field, then the sum after all */
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('[data-weight]')).toContainText('200 g');
+  await tap(page, '[data-act="weightenter"]');
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await expect(page.locator('#makesIn')).toBeFocused();
+  await tap(page, '[data-act="commit"]');
+  await tap(page, '[data-act="weightsum"]');
+
+  await tap(page, '[data-act="newmeal"]');
+  await page.locator('#titleIn').fill('Potatoes and salad');
+  await tap(page, '[data-act="openadd"]');
+  await tap(page, '[data-act="addmode"][data-mode="meal"]');
+  await expect(page.locator('[data-act="pickmeal"]')).toContainText('makes 200 g');
+  await tap(page, '[data-act="pickmeal"]');
+  await expect(page.locator('.item[data-i]')).toHaveCount(1);
+  await expect(page.locator('#g0')).toHaveValue('100');
+  await page.locator('#g0').fill('40');
+  const part = Number((await page.locator('#totK').textContent())?.replace(/\D/g, ''));
+  expect(Math.abs(part - total * 0.2)).toBeLessThanOrEqual(1);
+
+  /* portions say enough: no warning */
+  await page.locator('#portionsIn').fill('2');
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await expect(page.locator('.meal')).toHaveCount(2);
+  await expectNoErrors(errors);
+});
+
+test('a saved meal goes into another as one food, by its total weight', async ({ page }) => {
   const errors = await openWith(page, SAMPLE);
   await tap(page, '[data-tab="meals"]');
   await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="editmeal"]');
@@ -442,6 +487,7 @@ test('a saved meal that says what it makes goes into another as one food', async
   await page.locator('#g0').fill('200');
   await expect(page.locator('#totK')).toHaveText(`${Math.round(total / 2)} kcal`);
   await tap(page, '[data-act="commit"]');
+  await tap(page, '[data-act="weightsum"]');
   const meals = Object.values((await saved(page)).meals) as Array<{
     name: string;
     makes?: number;
@@ -468,10 +514,12 @@ test('editing a meal already logged asks whether to update those days', async ({
   await page.locator('#searchBox').fill('tempeh');
   await tap(page, '[data-act="pick"]');
   await tap(page, '[data-act="commit"]');
+  await tap(page, '[data-act="weightsum"]');
   await expect(page.locator('[data-past]')).toContainText("It's in 1 logged day.");
   await tap(page, '[data-act="pastback"]');
   await expect(page.locator('.sheet')).toHaveCount(0);
   await tap(page, '[data-act="commit"]');
+  await tap(page, '[data-act="weightsum"]');
   await tap(page, '[data-act="pastupdate"]');
   await tap(page, '[data-tab="today"]');
   await page.locator('.erow summary').tap();
@@ -484,6 +532,7 @@ test('editing a meal already logged asks whether to update those days', async ({
   await page.locator('#searchBox').fill('seitan');
   await tap(page, '[data-act="pick"]');
   await tap(page, '[data-act="commit"]');
+  await tap(page, '[data-act="weightsum"]');
   await tap(page, '[data-act="pastkeep"]');
   await tap(page, '[data-tab="today"]');
   await page.locator('.erow summary').tap();

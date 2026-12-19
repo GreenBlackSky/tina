@@ -14,9 +14,9 @@ import {
   CUSTOM_PREFIX,
   findFood,
   fmt,
-  isNestable,
   mealAsItem,
   mealContains,
+  mealWeight,
   r0,
   r1,
   sumItems,
@@ -65,7 +65,7 @@ export interface Draft {
   saveFood?: boolean;
   /** editMeal: which saved meal */
   mealId?: string;
-  /** editMeal, newMeal: what it makes (cooked grams, portions); null when not set */
+  /** editMeal, newMeal: what it makes (total grams, portions); null when not set */
   makes?: number | null;
   portions?: number | null;
   /** log: the saved meal it was started from */
@@ -139,6 +139,8 @@ export const ui = $state({
   estimatorVersion: 0,
   /** saving an edited meal that was already used: what used it, while asking */
   askPast: null as { days: number; meals: string[] } | null,
+  /** saving a meal with no total weight: the sum of its foods, while asking */
+  askWeight: null as number | null,
 });
 
 let abortController: AbortController | null = null;
@@ -712,12 +714,11 @@ export function pickFood(key: string): void {
   ui.search = '';
 }
 
-/** A saved meal picked while building a meal: its foods are added. */
+/** A saved meal picked while building a meal: it is added as one food. */
 export function pickMealInto(id: string): void {
   const meal = data.meals.find((other) => other.id === id);
   if (meal && ui.draft && !mealContains(data.meals, meal.id, ui.draft.mealId)) {
-    /* a meal that says what it makes goes in as one food; others, food by food */
-    addToDraft(isNestable(meal) ? [mealAsItem(meal)] : copyItems(meal.items));
+    addToDraft([mealAsItem(meal)]);
     toast(`Added ${meal.name}`);
   }
   closeAdd();
@@ -819,6 +820,7 @@ export function logEntryAgain(entry: Entry): void {
 export function cancelDraft(): void {
   const back = ui.draft?.returnTo;
   ui.askPast = null;
+  ui.askWeight = null;
   setOutcome(ui.draft?.logIds, { action: 'discarded', mode: ui.draft?.mode });
   abortController?.abort();
   ui.draft = null;
@@ -879,9 +881,12 @@ function updatePast(updated: SavedMeal, old?: SavedMeal): void {
   toast(parts.length ? `Meal updated, and ${parts.join(' and ')}` : 'Meal updated');
 }
 
-export async function commitDraft(past?: 'update' | 'keep'): Promise<void> {
+/** Save the draft. A saved meal may ask first: about its missing total weight
+    (`weightOk`: the sum is fine), then about what already used it (`past`). */
+export async function commitDraft(past?: 'update' | 'keep', weightOk = false): Promise<void> {
   const draft = ui.draft;
   ui.askPast = null;
+  ui.askWeight = null;
   if (!draft || !draft.items.length) {
     return;
   }
@@ -929,6 +934,11 @@ export async function commitDraft(past?: 'update' | 'keep'): Promise<void> {
       ...(makes ? { makes } : {}),
       ...(portions ? { portions } : {}),
     };
+    /* with portions set, a portion is right whatever the meal weighs */
+    if (!makes && !portions && !weightOk && !past) {
+      ui.askWeight = mealWeight(meal);
+      return;
+    }
     if (draft.mode === 'editMeal' && !past) {
       const uses = usesOf(meal.id, Object.values(data.days), data.meals);
       if (uses.days || uses.meals.length) {

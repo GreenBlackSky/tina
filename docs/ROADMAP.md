@@ -183,11 +183,14 @@ time; a chili cooked once and used in burritos.
 - **Amounts in spoons, slices, pieces and servings** next to the grams, where
   a unit is known. Grams stay the amount; the unit is how they were typed.
 - **Recent foods**: with the Search box empty, the foods logged lately.
-- **Nested meals**: a saved meal can say how much it makes (cooked grams or
+- **Nested meals**: a saved meal can say how much it makes (total grams or
   portions). Added to another meal it becomes one item with a "meal" badge,
   its per-100 g values worked out from the whole pot, linked by the optional
-  `mealId`. A meal without "Makes" is added as all its foods. A meal can't
-  contain itself, directly or through another.
+  `mealId`. A meal can't contain itself, directly or through another.
+  Changed 2026-12-19: a meal without a total weight used to be added as all
+  its foods; now it is one item too, its weight the sum of its foods. Saving
+  a meal with neither a weight nor portions asks first, since cooking
+  changes the weight.
 - **Editing a used meal asks about the past**: whether to update the days and
   saved meals that used it, or keep them as they were (`lib/past.ts`). Logs
   from before the `mealId` link can't be traced back and stay as they are.

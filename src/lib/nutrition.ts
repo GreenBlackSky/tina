@@ -99,16 +99,12 @@ export function recentFoods(
 
 /* ---------------- saved meals inside other meals ---------------- */
 
-/** The weight a saved meal makes: its cooked weight, else its foods' grams. */
-export function mealWeight(meal: SavedMeal): number {
+/** The weight a saved meal makes: its total weight, else its foods' grams. */
+export function mealWeight(meal: Pick<SavedMeal, 'items' | 'makes'>): number {
   return meal.makes && meal.makes > 0
     ? meal.makes
     : (meal.items ?? []).reduce((sum, item) => sum + (Number(item.grams) || 0), 0);
 }
-
-/** Can this meal be used as one food? Only once it says what it makes. */
-export const isNestable = (meal: SavedMeal): boolean =>
-  Boolean((meal.makes && meal.makes > 0) || (meal.portions && meal.portions > 0));
 
 /** A saved meal's values per 100 g of what it makes. */
 export function mealPer100(meal: SavedMeal): Per100 {
