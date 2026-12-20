@@ -6,7 +6,8 @@ import type { Day } from './types';
 
    A day logged in both places keeps every meal from both (matched by the
    entry's id; the account's copy of an entry wins), in the order they were
-   logged. Everything else — a saved meal, a food, the targets — keeps the
+   logged; whether it counts in Week is the account's choice, else the
+   device's. Everything else — a saved meal, a food, the targets — keeps the
    account's copy. */
 
 export function mergeDoc(collection: string, cloud: DocData, device: DocData): DocData {
@@ -24,5 +25,10 @@ export function mergeDoc(collection: string, cloud: DocData, device: DocData): D
     }
   }
   entries.sort((a, b) => (a.t ?? '').localeCompare(b.t ?? ''));
-  return { ...cloudDay, entries } as unknown as DocData;
+  const counts = cloudDay.counts ?? deviceDay.counts;
+  return {
+    ...cloudDay,
+    entries,
+    ...(counts === undefined ? {} : { counts }),
+  } as unknown as DocData;
 }

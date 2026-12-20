@@ -1,4 +1,5 @@
 import { addRecord, setOutcome } from './ailog';
+import { dayCount, type DayCount } from './counts';
 import { addDays, MEAL_NAME, mealByHour, mondayOf, nowISO, today, uid } from './dates';
 import { database, DbError, local, onDatabase } from './db';
 import { account } from './account.svelte';
@@ -160,6 +161,11 @@ export function dayTotals(date: string): Per100 {
   return sumItems((data.days[date]?.entries ?? []).flatMap((entry) => entry.items));
 }
 
+/** Whether a day is in Week's averages (see counts.ts). */
+export function countOf(date: string): DayCount {
+  return dayCount(data.days[date], dayTotals(date).kcal, data.settings.kcal, date < today());
+}
+
 /* ---------------- loading ---------------- */
 
 /** Listen to the database, and start over whenever it changes (signing in
@@ -231,15 +237,31 @@ async function getDay(date: string): Promise<Day> {
   return snap.exists ? snap.data()! : { date, entries: [] };
 }
 
-async function putDay(date: string, entries: Entry[]): Promise<void> {
-  data.days[date] = { date, entries };
-  await (await database()).doc<Day>(`days/${date}`).set({ date, entries });
+/** Save a day as it was read, with these entries: its other fields stay. */
+async function putDay(day: Day, entries: Entry[]): Promise<void> {
+  const next: Day = { ...day, entries };
+  data.days[day.date] = next;
+  await (await database()).doc<Day>(`days/${day.date}`).set(next);
+}
+
+/** Count a day in Week, or leave it out. Choosing what the app would guess
+    anyway clears the choice. */
+export function setCounts(date: string, counts: boolean): Promise<void> {
+  const { guess } = countOf(date);
+  return queue(async () => {
+    const day = { ...(await getDay(date)) };
+    delete day.counts;
+    if (counts !== guess) {
+      day.counts = counts;
+    }
+    await putDay(day, day.entries ?? []);
+  });
 }
 
 export function addEntry(date: string, entry: Entry): Promise<void> {
   return queue(async () => {
     const day = await getDay(date);
-    await putDay(date, [...(day.entries ?? []), entry]);
+    await putDay(day, [...(day.entries ?? []), entry]);
   });
 }
 
@@ -247,7 +269,7 @@ export function removeEntry(date: string, id: string): Promise<void> {
   return queue(async () => {
     const day = await getDay(date);
     await putDay(
-      date,
+      day,
       (day.entries ?? []).filter((entry) => entry.id !== id),
     );
   });
@@ -291,6 +313,12 @@ export function go(view: View): void {
     ui.profile = { ...DEFAULT_PROFILE, ...(data.settings.profile ?? {}) } as Profile;
   }
   window.scrollTo(0, 0);
+}
+
+/** Show one day's log. */
+export function openDay(date: string): void {
+  ui.date = date;
+  go('today');
 }
 
 /** Delete buttons need two taps; true on the second. */
@@ -880,7 +908,7 @@ function updatePast(updated: SavedMeal, old?: SavedMeal): void {
       const day = await getDay(date);
       const entries = updatedDay(day.entries ?? [], updated, changed, old);
       if (entries) {
-        await putDay(date, entries);
+        await putDay(day, entries);
       }
     });
   }
@@ -977,16 +1005,16 @@ export async function commitDraft(past?: 'update' | 'keep', weightOk = false): P
       const fromDay = await getDay(fromDate);
       if (toDate === fromDate) {
         await putDay(
-          fromDate,
+          fromDay,
           (fromDay.entries ?? []).map((entry) => (entry.id === original.id ? updated : entry)),
         );
       } else {
         await putDay(
-          fromDate,
+          fromDay,
           (fromDay.entries ?? []).filter((entry) => entry.id !== original.id),
         );
         const toDay = await getDay(toDate);
-        await putDay(toDate, [...(toDay.entries ?? []), updated]);
+        await putDay(toDay, [...(toDay.entries ?? []), updated]);
       }
     });
     ui.date = toDate;

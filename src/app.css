@@ -774,6 +774,21 @@ textarea {
   border-radius: 12px;
   padding: 10px 6px 4px;
 }
+/* a see-through button over each day of the chart */
+.chartbox {
+  position: relative;
+}
+.chartdays {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.chartdays button {
+  border: 0;
+  background: none;
+  border-radius: 8px;
+}
 .chart svg {
   display: block;
   width: 100%;
@@ -805,6 +820,12 @@ textarea {
 .stat .s {
   font-size: 12.5px;
   color: var(--muted);
+}
+tr.out td {
+  color: var(--muted);
+}
+.daycount .linkbtn {
+  font-size: inherit;
 }
 .tablewrap {
   overflow-x: auto;

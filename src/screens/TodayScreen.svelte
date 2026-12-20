@@ -14,6 +14,7 @@
   import {
     addToEntry,
     arm,
+    countOf,
     data,
     dayTotals,
     editEntry,
@@ -23,6 +24,7 @@
     previousDay,
     removeEntry,
     saveEntryAsMeal,
+    setCounts,
     startDraftFromMeal,
     ui,
   } from '../lib/state.svelte';
@@ -47,6 +49,18 @@
   const eaten = $derived(goals.kcal ? totals.kcal / goals.kcal : 0);
   const eye = $derived(eyeState(eaten));
   const isToday = $derived(ui.date === today());
+  const count = $derived(countOf(ui.date));
+  const countText = $derived.by(() => {
+    if (count.counts) {
+      return 'Counts in Week’s averages.';
+    }
+    if (isToday) {
+      return 'Not in Week’s averages until the day is over.';
+    }
+    return count.chosen
+      ? 'You left this day out of Week’s averages.'
+      : 'Looks unfinished, so it’s left out of Week’s averages.';
+  });
   const nextMeal = $derived(isToday ? mealByHour() : 'snack');
   const fits = $derived(
     isToday ? mealsThatFit(data.meals, left, Math.max(0, goals.p - totals.p)) : [],
@@ -206,6 +220,19 @@
       >{@render plus()}Add {MEAL_NAME[nextMeal].toLowerCase()}</button
     >
   </section>
+{/if}
+
+{#if entries.length}
+  <p class="hint daycount">
+    {countText}
+    <button
+      type="button"
+      class="linkbtn"
+      data-act="daycount"
+      onclick={() => setCounts(ui.date, !count.counts)}
+      >{count.counts ? 'Leave it out' : 'Count it'}</button
+    >
+  </p>
 {/if}
 
 {#snippet plus()}

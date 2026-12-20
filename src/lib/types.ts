@@ -55,6 +55,9 @@ export interface Entry {
 export interface Day {
   date: string;
   entries: Entry[];
+  /** the person's choice: in Week's averages or not; missing = the app's
+      guess (lib/counts.ts) */
+  counts?: boolean;
 }
 
 /** 'meals/{id}': a saved meal to log again. */

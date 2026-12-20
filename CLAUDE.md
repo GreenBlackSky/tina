@@ -107,7 +107,9 @@ Backups carry `"app": "tina"`.
 
 - `days/{YYYY-MM-DD}`: `{date, entries: [{id, t, meal, title, source,
   items}]}` — a whole day is read and rewritten for every change; writes go
-  through one queue so they never overlap.
+  through one queue so they never overlap. Optional `counts` (true/false):
+  the user's choice whether the day is in Week's averages; missing, the app
+  guesses (`lib/counts.ts`). Keep a day's other fields when writing entries.
 - `meals/{id}`, `foods/{id}` (from labels and barcodes; a barcode's food
   has `from: 'off'` and `ref`, the code), `settings/targets` (`{kcal, p,
   c, f, isSet, method, diet, profile}`).

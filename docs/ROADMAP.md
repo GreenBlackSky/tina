@@ -207,6 +207,23 @@ Still to do: the same question about the past for My foods, once they can be
 edited (today they can only be deleted). It needs a `foodId` link on logged
 items, like `mealId`.
 
+## Days that count (built)
+
+A day where the logging stopped halfway pulled Week's averages down, so Week
+uses only the days that count (`lib/counts.ts`).
+
+- **The guess**, for a day that is over: under 50% of the target, left out;
+  from 80%, counts; in between, counts if a dinner is logged. Empty days
+  never count; today waits until it is over.
+- **The choice**: a line under the day's meals says whether it counts, with a
+  switch. Saved on the day as `counts`, it beats the guess; choosing what the
+  guess says anyway removes it.
+- **Week** fades the days left out, says how many count, calls an average of
+  one or two days rough, and compares the total with the target for the
+  counted days. "Left this week" shows only when no earlier day is left out.
+- The limits are first guesses, to be checked against real use. They use the
+  current target, also for old days, as the rest of Week does.
+
 ## Changed during the port
 
 - Claude is reached through the Anthropic API with your own key (Targets →

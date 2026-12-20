@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import type { Day } from '../src/lib/types';
 
 export const STORAGE_KEY = 'tina.db.v1';
 /** Where the app saved its data and Claude key before it was renamed. */
@@ -40,6 +41,17 @@ const readBackup = (backupPath: string): string =>
 /** Open the app with a backup file's contents already saved. */
 export const openWith = (page: Page, backupPath: string): Promise<string[]> =>
   openWithStorage(page, { [STORAGE_KEY]: readBackup(backupPath) });
+
+/** Open the app with these days already logged, and nothing else. */
+export const openWithDays = (page: Page, days: Day[]): Promise<string[]> =>
+  openWithStorage(page, {
+    [STORAGE_KEY]: JSON.stringify({
+      format: 'local-db-backup',
+      version: 1,
+      app: 'tina',
+      collections: { days: Object.fromEntries(days.map((day) => [day.date, day])) },
+    }),
+  });
 
 /** Open the app with a backup and a Claude key saved under the app's old names. */
 export const openWithOldNames = (page: Page, backupPath: string): Promise<string[]> =>
