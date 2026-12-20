@@ -54,16 +54,27 @@ export function findFood(
 
 const MAX_RESULTS = 30;
 
-/** Foods whose name contains every word typed. */
-export function searchFoods(query: string, foods: Food[]): Food[] {
+/** Those whose name contains every word typed; all of them for an empty search. */
+function named<T extends { name: string }>(query: string, list: T[]): T[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) {
-    return [];
-  }
-  return foods
-    .filter((food) => words.every((word) => food.name.toLowerCase().includes(word)))
-    .slice(0, MAX_RESULTS);
+  return list.filter((one) => words.every((word) => one.name.toLowerCase().includes(word)));
 }
+
+/** Foods whose name contains every word typed. */
+export const searchFoods = (query: string, foods: Food[]): Food[] =>
+  query.trim() ? named(query, foods).slice(0, MAX_RESULTS) : [];
+
+/** Saved meals whose name contains every word typed (all, before anything is),
+    without the meal being edited and those that contain it. */
+export const searchMeals = (
+  query: string,
+  meals: SavedMeal[],
+  editing?: string,
+  limit = MAX_RESULTS,
+): SavedMeal[] =>
+  named(query, meals)
+    .filter((meal) => !mealContains(meals, meal.id, editing))
+    .slice(0, limit);
 
 /** Foods logged lately, newest first, each once: what Search shows before
     anything is typed. A product from a barcode or label is found in My foods

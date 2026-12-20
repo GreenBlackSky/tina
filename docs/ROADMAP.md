@@ -191,6 +191,11 @@ time; a chili cooked once and used in burritos.
   its foods; now it is one item too, its weight the sum of its foods. Saving
   a meal with neither a weight nor portions asks first, since cooking
   changes the weight.
+- **Saved meals on the Add screen** (2026-12-20, after logging a sushi roll
+  piece by piece): a Saved tab, and saved meals by name in Search; picked,
+  the meal is one food with its own grams. "Log it" still opens the meal's
+  foods, now with "I ate … g of 260 g", which scales them together (foods
+  added on the side stay as they are).
 - **Editing a used meal asks about the past**: whether to update the days and
   saved meals that used it, or keep them as they were (`lib/past.ts`). Logs
   from before the `mealId` link can't be traced back and stay as they are.

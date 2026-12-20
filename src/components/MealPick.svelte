@@ -1,22 +1,11 @@
 <!-- Picking a saved meal for the meal being logged or built: it goes in as one
      food. Never the meal being edited, nor one that contains it. -->
 <script lang="ts">
-  import { fmt, mealContains, mealPer100, mealWeight } from '../lib/nutrition';
-  import { data, pickMealInto, ui } from '../lib/state.svelte';
+  import { fmt, mealPer100, mealWeight, searchMeals } from '../lib/nutrition';
+  import { data, pickMeal, ui } from '../lib/state.svelte';
   import type { SavedMeal } from '../lib/types';
 
-  const MAX_SHOWN = 30;
-
-  const list = $derived.by(() => {
-    const query = ui.search.trim().toLowerCase();
-    return data.meals
-      .filter(
-        (meal) =>
-          (!query || meal.name.toLowerCase().includes(query)) &&
-          !mealContains(data.meals, meal.id, ui.draft?.mealId),
-      )
-      .slice(0, MAX_SHOWN);
-  });
+  const list = $derived(searchMeals(ui.search, data.meals, ui.draft?.mealId));
 
   function makes(meal: SavedMeal): string {
     if (meal.portions && !meal.makes) {
@@ -41,7 +30,7 @@
   {:else}
     <div class="results">
       {#each list as meal (meal.id)}
-        <button type="button" data-act="pickmeal" onclick={() => pickMealInto(meal.id)}
+        <button type="button" data-act="pickmeal" onclick={() => pickMeal(meal.id)}
           ><span>{meal.name} <span class="hint">· {makes(meal)}</span></span><span class="num"
             >{fmt(mealPer100(meal).kcal)} kcal/100g</span
           ></button

@@ -29,6 +29,9 @@ export interface Item {
   serving?: number;
   /** a saved meal used as one food ("Chili · 250 g"), src 'meal' */
   mealId?: string;
+  /** only in a draft, never saved: added to the saved meal being logged, so
+      the meal's amount box leaves it alone */
+  extra?: boolean;
 }
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';

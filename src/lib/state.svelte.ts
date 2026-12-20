@@ -70,6 +70,9 @@ export interface Draft {
   portions?: number | null;
   /** log: the saved meal it was started from */
   fromMealId?: string;
+  /** log: what that whole meal weighs, and what its foods weigh together
+      (they differ once cooked): for logging some grams of it */
+  whole?: { grams: number; foods: number };
   /** editEntry: the entry as it was, and its day */
   orig?: Entry;
   origDate?: string;
@@ -372,7 +375,7 @@ function addToDraft(items: Item[]): void {
   if (!draft) {
     return;
   }
-  draft.items.push(...items);
+  draft.items.push(...(draft.whole ? items.map((item) => ({ ...item, extra: true })) : items));
   followMeal();
   closeAdd();
 }
@@ -382,7 +385,11 @@ function replaceSwapped(item: Item): void {
   const purpose = ui.searchFor;
   if (ui.draft && purpose?.type === 'swap' && ui.draft.items[purpose.index]) {
     const old = ui.draft.items[purpose.index];
-    ui.draft.items[purpose.index] = { ...item, grams: old.grams };
+    ui.draft.items[purpose.index] = {
+      ...item,
+      grams: old.grams,
+      ...(old.extra ? { extra: true } : {}),
+    };
   }
   ui.searchFor = null;
   ui.search = '';
@@ -714,10 +721,12 @@ export function pickFood(key: string): void {
   ui.search = '';
 }
 
-/** A saved meal picked while building a meal: it is added as one food. */
-export function pickMealInto(id: string): void {
+/** A saved meal picked as one food: start a draft with it, or add it. */
+export function pickMeal(id: string): void {
   const meal = data.meals.find((other) => other.id === id);
-  if (meal && ui.draft && !mealContains(data.meals, meal.id, ui.draft.mealId)) {
+  if (meal && !ui.draft) {
+    ui.draft = newDraft({ source: 'meal', items: [mealAsItem(meal)], autoTitle: true });
+  } else if (meal && !mealContains(data.meals, meal.id, ui.draft?.mealId)) {
     addToDraft([mealAsItem(meal)]);
     toast(`Added ${meal.name}`);
   }
@@ -741,12 +750,14 @@ function openDraft(draft: Draft): void {
 
 /** "Log it" on a saved meal: open it for review first. */
 export function startDraftFromMeal(meal: SavedMeal): void {
+  const foods = mealWeight({ items: meal.items });
   ui.draft = newDraft({
     date: ui.date,
     title: meal.name,
     source: 'meal',
     items: copyItems(meal.items),
     fromMealId: meal.id,
+    ...(foods > 0 ? { whole: { grams: mealWeight(meal), foods } } : {}),
   });
   ui.view = 'add';
   window.scrollTo(0, 0);
@@ -1019,6 +1030,25 @@ export async function commitDraft(past?: 'update' | 'keep', weightOk = false): P
   ui.date = date;
   finishDraft('today');
   toast(`Logged ${fmt(sumItems(items).kcal)} kcal`);
+}
+
+/** How many grams of the saved meal being logged its foods now add up to. */
+export function draftAmount(draft: Draft): number {
+  const items = draft.items.filter((item) => !item.extra);
+  return draft.whole ? (mealWeight({ items }) * draft.whole.grams) / draft.whole.foods : 0;
+}
+
+/** Log this many grams of the saved meal: its foods in the proportions of
+    `from`, their grams before typing began (so "1", then "13" loses nothing). */
+export function setDraftAmount(grams: number, from: { amount: number; grams: number[] }): void {
+  if (!ui.draft || !(grams > 0) || !(from.amount > 0)) {
+    return;
+  }
+  for (const [index, item] of ui.draft.items.entries()) {
+    if (!item.extra) {
+      item.grams = (from.grams[index] * Math.min(grams, 100_000)) / from.amount;
+    }
+  }
 }
 
 export function scaleDraft(factor: number): void {

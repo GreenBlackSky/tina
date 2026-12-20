@@ -1,7 +1,7 @@
 <!--
   How food gets in: a meal photo, a label photo, a typed description (Gemini or
-  Claude estimates those), a search of the food table, a barcode, or — when
-  adding to a meal — a saved meal. Used on the Add screen (target "new": the result opens for
+  Claude estimates those), a search of the food table, a barcode, or a saved
+  meal. Used on the Add screen (target "new": the result opens for
   review) and inside the review (target "append": the result is added).
 -->
 <script lang="ts">
@@ -56,15 +56,7 @@
         ['label', 'Label'],
       ];
     }
-    if (isNew) {
-      return [
-        ['photo', 'Photo'],
-        ['label', 'Label'],
-        ['text', 'Text'],
-        ['search', 'Search'],
-        ['barcode', 'Barcode'],
-      ];
-    }
+
     return [
       ['photo', 'Photo'],
       ['label', 'Label'],

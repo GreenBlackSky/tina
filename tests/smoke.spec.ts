@@ -458,6 +458,71 @@ test('a meal without a total weight counts as the sum of its foods, after asking
   await expectNoErrors(errors);
 });
 
+test('a piece of a saved meal is logged by the gram, from Search and from Saved', async ({
+  page,
+}) => {
+  const errors = await openWith(page, SAMPLE);
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-act="mode"][data-mode="search"]');
+  await page.locator('#searchBox').fill('rice tofu');
+  await tap(page, '[data-act="pickmeal"]:has-text("Tofu rice bowl")');
+  await expect(page.locator('.item[data-i]')).toHaveCount(1);
+  await expect(page.locator('.item .badge')).toHaveText('meal');
+  await page.locator('#g0').fill('13');
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('.erow .en b')).toHaveText('Tofu rice bowl');
+
+  await tap(page, '[data-tab="add"]');
+  await tap(page, '[data-act="mode"][data-mode="meal"]');
+  await tap(page, '[data-act="pickmeal"]:has-text("Tofu rice bowl")');
+  await page.locator('#g0').fill('15');
+  await tap(page, '[data-act="commit"]');
+  await expect(page.locator('.erow')).toHaveCount(2);
+  const days = Object.values((await saved(page)).days) as Array<{
+    entries: Array<{ items: Array<{ grams: number; mealId?: string }> }>;
+  }>;
+  const pieces = days
+    .flatMap((day) => day.entries)
+    .flatMap((entry) => entry.items)
+    .filter((item) => item.mealId);
+  expect(pieces.map((item) => item.grams).sort()).toEqual([13, 15]);
+  await expectNoErrors(errors);
+});
+
+test('Log it: grams of the whole meal scale its foods, not what is added', async ({ page }) => {
+  const errors = await openWith(page, SAMPLE);
+  await tap(page, '[data-tab="meals"]');
+  /* cooked down to 100 g, so grams eaten are not the foods' grams */
+  await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="editmeal"]');
+  await page.locator('#makesIn').fill('100');
+  await tap(page, '[data-act="commit"]');
+  await tap(page, '.meal:has-text("Tofu rice bowl") [data-act="logmeal"]');
+  const amount = page.locator('#amountIn');
+  await expect(amount).toHaveValue('100');
+  const first = Number(await page.locator('#g0').inputValue());
+  await tap(page, '[data-act="openadd"]');
+  await page.locator('#searchBox').fill('banana');
+  await tap(page, '[data-act="pick"]');
+  const added = page.locator('.item:has-text("Banana") input');
+  await expect(amount).toHaveValue('100');
+
+  /* typed key by key: "1", then "13" */
+  await amount.focus();
+  await amount.pressSequentially('13');
+  await expect(amount).toHaveValue('13');
+  const scaled = Number(await page.locator('#g0').inputValue());
+  expect(Math.abs(scaled - first * 0.13)).toBeLessThanOrEqual(0.06);
+  await expect(added).toHaveValue('100');
+
+  /* emptied: nothing changes, and the amount comes back */
+  await amount.fill('');
+  await amount.blur();
+  await expect(amount).toHaveValue('13');
+  await amount.fill('100');
+  await expect(page.locator('#g0')).toHaveValue(String(first));
+  await expectNoErrors(errors);
+});
+
 test('a saved meal goes into another as one food, by its total weight', async ({ page }) => {
   const errors = await openWith(page, SAMPLE);
   await tap(page, '[data-tab="meals"]');

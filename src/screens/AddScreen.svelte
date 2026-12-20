@@ -23,10 +23,12 @@
     closeAdd,
     commitDraft,
     data,
+    draftAmount,
     followMeal,
     newSavedMeal,
     openAdd,
     scaleDraft,
+    setDraftAmount,
     ui,
   } from '../lib/state.svelte';
   import type { Item, MealSlot } from '../lib/types';
@@ -49,6 +51,13 @@
   const isMeal = $derived(draft?.mode === 'editMeal' || draft?.mode === 'newMeal');
   /** what the foods weigh together: the total weight when none is typed */
   const foodsWeight = $derived(mealWeight({ items: draft?.items ?? [] }));
+
+  /** the amount box: the meal as it was when typing began */
+  let before = { amount: 0, grams: [] as number[] };
+
+  function onAmount(event: Event): void {
+    setDraftAmount(Number((event.currentTarget as HTMLInputElement).value), before);
+  }
 
   function enterWeight(): void {
     ui.askWeight = null;
@@ -131,7 +140,7 @@
 {#if !draft}
   <h1 class="ptitle">Add food</h1>
   <Capture target="new" />
-  {#if ui.mode !== 'search' && ui.mode !== 'barcode'}
+  {#if ui.mode === 'photo' || ui.mode === 'label' || ui.mode === 'text'}
     <p class="hint" style="margin-top:14px">
       Estimates from photos are usually within 20–30%. Portion size is the hard part, so check the
       grams before saving.
@@ -322,6 +331,32 @@
       <span>Total</span><b class="num" id="totK">{fmt(totals.kcal)} kcal</b>
     </div>
     <div id="totM" style="text-align:right"><MacroLine values={totals} /></div>
+    {#if draft.whole}
+      {@const amount = r1(draftAmount(draft))}
+      <div class="scale">
+        <label for="amountIn">I ate</label>
+        <span class="gram"
+          ><input
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="any"
+            id="amountIn"
+            value={amount}
+            onfocus={(event) => {
+              before = {
+                amount: draftAmount(draft),
+                grams: draft.items.map((item) => Number(item.grams) || 0),
+              };
+              event.currentTarget.select();
+            }}
+            oninput={onAmount}
+            onblur={(event) => (event.currentTarget.value = String(amount))}
+          /></span
+        >
+        <span>of {fmt(draft.whole.grams)} g</span>
+      </div>
+    {/if}
     <div class="scale">
       <span>Portion</span>
       {#each SCALES as [factor, label] (factor)}

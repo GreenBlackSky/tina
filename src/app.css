@@ -1341,6 +1341,13 @@ nav.tabs .fab svg {
   margin-right: 4px;
   font-weight: 650;
 }
+.scale label {
+  margin-right: 4px;
+  font-weight: 650;
+}
+.scale .gram {
+  width: 110px;
+}
 .scale .btn {
   padding: 6px 11px;
   font-size: 13px;
